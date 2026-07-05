@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sumplete 数字迷阵</title>
+    
+    <!-- Google Fonts - Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    
+    <!-- Particles.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/particles.js/2.0.0/particles.min.js"></script>
+    
+    <!-- Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dark: { bg: '#1a1a2e', card: '#16213e', accent: '#0f3460', text: '#e94560' },
+                        light: { bg: '#f0f4f8', card: '#ffffff', accent: '#3498db', text: '#2c3e50' }
+                    },
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    borderRadius: { xl: '1rem', '2xl': '1.25rem' }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        /* ===== 基础样式 ===== */
+        .glass-card { backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+        
+        .grid-cell {
+            min-height: 44px;
+            min-width: 44px;
+            transition: all 0.3s ease;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+
+        /* 全局防止文本选中、长按弹出菜单、点击高亮 */
+        html, body, .grid-cell, .grid-cell *, .card, .btn-primary, .btn-secondary, button {
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 防止双击缩放和触摸延迟 */
+        * { touch-action: manipulation; }
+
+        .btn-hover { transition: all 0.3s ease; }
+        .btn-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.2); }
+        .btn-hover:active { transform: translateY(0) scale(0.95); }
+        
+        /* 触摸反馈：按下时缩小 */
+        .grid-cell:active {
+            transform: scale(0.92) !important;
+        }
+
+        /* ===== 主题样式 ===== */
+        body.dark-theme {
+            background: linear-gradient(135deg, #0f0f1e 0%, #1a1a2e 40%, #16213e 100%);
+            color: #e8eaf0;
+            color-scheme: dark;
+            min-height: 100vh;
+        }
+        .dark-theme .card {
+            background: linear-gradient(145deg, rgba(22,33,62,0.95) 0%, rgba(15,52,96,0.85) 100%);
+            border: 1px solid rgba(100,150,255,0.12);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+        }
+        .dark-theme .btn-primary { background-color: #e94560; color: white; }
+        .dark-theme .btn-secondary { background-color: #0f3460; color: white; }
+        /* 深色主题下文字亮度提升 */
+        .dark-theme .info-text { color: #c8cde0; }
+        .dark-theme .info-label { color: #8b95b8; }
+        .dark-theme .info-value { color: #e8eaf0; }
+
+        body.light-theme { background-color: #f0f4f8; color: #2c3e50; color-scheme: light; }
+        .light-theme .card { background-color: #ffffff; border: 1px solid rgba(0,0,0,0.1); }
+        .light-theme .btn-primary { background-color: #3498db; color: white; }
+        .light-theme .btn-secondary { background-color: #e2e8f0; color: #2c3e50; }
+        .light-theme .info-text { color: #4a5568; }
+        .light-theme .info-label { color: #718096; }
+        .light-theme .info-value { color: #2c3e50; }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 390px) {
+            .game-container { padding-bottom: 140px; }
+            .bottom-controls {
+                position: fixed; bottom: 0; left: 0; right: 0;
+                background: linear-gradient(180deg, rgba(15,15,30,0.85), rgba(22,33,62,0.98));
+                backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+                padding: 12px; border-radius: 20px 20px 0 0;
+                border-top: 1px solid rgba(100,150,255,0.12);
+            }
+            .grid-cell { min-height: 48px; min-width: 48px; }
+        }
+
+        @media (min-width: 768px) and (orientation: landscape) {
+            .game-layout { display: grid; grid-template-columns: 1fr 300px; gap: 2rem; max-width: 1200px; }
+            .side-panel { display: block; }
+        }
+
+        @media (min-width: 1200px) {
+            .game-container { max-width: 1200px; margin: 0 auto; }
+            .main-game-area { flex: 1; }
+            .info-panel { width: 300px; }
+        }
+
+        /* ===== 动画效果 ===== */
+        /* 胜利弹窗淡入 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .modal-enter { animation: fadeIn 0.5s ease-out; }
+
+        /* 单元格选中弹跳 */
+        @keyframes cellBounce {
+            0% { transform: scale(1); }
+            30% { transform: scale(1.18); }
+            60% { transform: scale(0.92); }
+            100% { transform: scale(1); }
+        }
+        .cell-bounce { animation: cellBounce 0.4s ease-out; }
+
+        /* 目标达成脉冲发光 */
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 5px rgba(74,222,128,0.5), 0 0 10px rgba(74,222,128,0.3); }
+            50% { box-shadow: 0 0 20px rgba(74,222,128,0.8), 0 0 40px rgba(74,222,128,0.5); }
+        }
+        .target-met { animation: pulseGlow 1.5s ease-in-out infinite; }
+
+        /* 提示单元格闪烁边框 */
+        @keyframes hintBorder {
+            0%, 100% { border: 2px solid #fbbf24; box-shadow: 0 0 8px rgba(251,191,36,0.5); }
+            50% { border: 2px solid transparent; box-shadow: 0 0 16px rgba(251,191,36,0.8); }
+        }
+        .hint-marked { animation: hintBorder 1s ease-in-out infinite; }
+
+        /* 胜利网格波纹效果 */
+        @keyframes ripple {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+        .ripple-effect {
+            position: absolute; border-radius: 50%; pointer-events: none;
+            animation: ripple 0.8s ease-out forwards;
+        }
+
+        /* 彩纸动画 */
+        @keyframes confettiFall {
+            0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed; width: 12px; height: 12px; top: -20px;
+            animation: confettiFall linear forwards; z-index: 9999; pointer-events: none;
+        }
+
+        /* 难度切换淡入淡出 */
+        @keyframes gridFadeOut {
+            from { opacity: 1; transform: scale(1); }
+            to { opacity: 0; transform: scale(0.9); }
+        }
+        @keyframes gridFadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .grid-fade-out { animation: gridFadeOut 0.3s ease-out forwards; }
+        .grid-fade-in { animation: gridFadeIn 0.4s ease-out forwards; }
+
+        /* 暂停遮罩 */
+        .pause-overlay {
+            position: absolute; inset: 0; background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(5px); display: flex; align-items: center;
+            justify-content: center; border-radius: 12px; z-index: 20;
+        }
+
+        /* 游戏网格 */
+        .game-grid {
+            display: flex; flex-direction: column; gap: 4px;
+            background: linear-gradient(145deg, rgba(15,15,30,0.4), rgba(22,33,62,0.3));
+            border-radius: 14px; padding: 6px; position: relative;
+            box-shadow: inset 0 2px 8px rgba(0,0,0,0.3);
+        }
+
+        .target-sum {
+            background: linear-gradient(145deg, rgba(52,152,219,0.15), rgba(15,52,96,0.2));
+            color: #60a5fa; font-weight: 600;
+        }
+
+        /* 暂停状态禁用网格交互 */
+        .game-paused .grid-cell { pointer-events: none; }
+
+        /* ===== 信息栏胶囊样式增强 ===== */
+        .info-pill {
+            background: linear-gradient(145deg, rgba(15,52,96,0.4), rgba(22,33,62,0.3));
+            border: 1px solid rgba(100,150,255,0.08);
+        }
+
+        /* ===== 侧边面板文字 ===== */
+        .panel-title {
+            background: linear-gradient(90deg, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* ===== 粒子背景 ===== */
+        #particles-bg {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 0; pointer-events: none;
+        }
+
+        /* ===== 键盘按键样式 ===== */
+        kbd {
+            background: linear-gradient(145deg, rgba(30,41,59,0.9), rgba(15,23,42,0.9));
+            border: 1px solid rgba(100,150,255,0.15);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05);
+            color: #93c5fd;
+        }
+    </style>
+</head>
+<body class="dark-theme min-h-screen transition-all duration-300 font-sans">
+    <div id="particles-bg"></div>
+    <div class="min-h-screen relative" style="z-index:1;">
+        <!-- Main Game Container -->
+        <div class="game-container p-4 min-h-screen relative">
+            
+            <!-- Header Section -->
+            <header class="mb-6">
+                <div class="card glass-card rounded-2xl p-6">
+                    <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-th-large text-2xl text-blue-400"></i>
+                            <h1 class="text-2xl font-bold tracking-wide">Sumplete 数字迷阵</h1>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <!-- Theme Toggle -->
+                            <button id="theme-toggle" class="btn-hover p-3 rounded-xl hover:bg-gray-700 transition-all" title="切换主题">
+                                <i class="fas fa-moon"></i>
+                            </button>
+                            <!-- Difficulty Selector -->
+                            <select id="difficulty-select" class="bg-gray-700 text-white px-4 py-2 rounded-xl border border-gray-600 cursor-pointer">
+                                <option value="3">简单 (3×3)</option>
+                                <option value="4" selected>中等 (4×4)</option>
+                                <option value="5">困难 (5×5)</option>
+                                <option value="6">专家 (6×6)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Game Layout -->
+            <div class="game-layout">
+                <!-- Main Game Area -->
+                <main class="main-game-area">
+                    <div class="card glass-card rounded-2xl p-6 relative" id="game-card">
+                        <!-- Game Info Bar -->
+                        <div class="flex flex-wrap justify-between items-center mb-6 gap-3">
+                            <div class="flex items-center gap-4 flex-wrap">
+                                <!-- Timer -->
+                                <div class="info-pill flex items-center gap-2 px-3 py-2 rounded-xl">
+                                    <i class="fas fa-clock text-blue-400"></i>
+                                    <span id="timer" class="font-mono font-semibold text-gray-100">00:00</span>
+                                    <button id="pause-btn" class="ml-2 text-yellow-400 hover:text-yellow-300 transition-all" title="暂停/继续 (空格)">
+                                        <i class="fas fa-pause" id="pause-icon"></i>
+                                    </button>
+                                </div>
+                                <!-- Moves -->
+                                <div class="info-pill flex items-center gap-2 px-3 py-2 rounded-xl">
+                                    <i class="fas fa-shoe-prints text-green-400"></i>
+                                    <span id="moves" class="font-semibold text-gray-100">步数: 0</span>
+                                </div>
+                                <!-- Hints -->
+                                <div class="info-pill flex items-center gap-2 px-3 py-2 rounded-xl">
+                                    <i class="fas fa-lightbulb text-yellow-400"></i>
+                                    <span id="hint-count" class="font-semibold text-gray-100">提示: 3</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Game Grid -->
+                        <div class="game-area flex justify-center">
+                            <div id="game-grid" class="game-grid"></div>
+                        </div>
+
+                        <!-- Pause Overlay -->
+                        <div id="pause-overlay" class="pause-overlay hidden">
+                            <div class="text-center">
+                                <i class="fas fa-pause-circle text-6xl text-yellow-400 mb-4"></i>
+                                <p class="text-2xl font-bold text-gray-100">游戏暂停</p>
+                                <p class="text-gray-300 mt-2">点击暂停按钮或按空格键继续</p>
+                            </div>
+                        </div>
+                    </div>
+                </main>
+
+                <!-- Side Info Panel (Desktop/Tablet) -->
+                <aside class="info-panel hidden lg:block">
+                    <div class="card glass-card rounded-2xl p-6 mb-4">
+                        <h3 class="text-lg font-semibold mb-4 flex items-center gap-2 panel-title">
+                            <i class="fas fa-info-circle text-blue-400"></i>
+                            游戏说明
+                        </h3>
+                        <div class="text-sm space-y-3 info-text">
+                            <p>• 点击数字格在选中/取消间切换</p>
+                            <p>• 每行每列选中数字之和须等于目标值</p>
+                            <p>• <span class="text-green-400 font-medium">绿色</span>：选中该数字</p>
+                            <p>• <span class="text-gray-400 font-medium">灰色</span>：未选中该数字</p>
+                            <p>• <span class="text-yellow-400 font-medium">闪烁边框</span>：提示标记</p>
+                        </div>
+                    </div>
+
+                    <div class="card glass-card rounded-2xl p-6">
+                        <h3 class="text-lg font-semibold mb-4 flex items-center gap-2 panel-title">
+                            <i class="fas fa-keyboard text-blue-400"></i>
+                            键盘快捷键
+                        </h3>
+                        <div class="text-sm space-y-2 info-text">
+                            <div class="flex justify-between items-center">
+                                <span>新游戏</span>
+                                <kbd class="px-2 py-1 rounded text-xs font-mono">N</kbd>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span>重置</span>
+                                <kbd class="px-2 py-1 rounded text-xs font-mono">R</kbd>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span>提示</span>
+                                <kbd class="px-2 py-1 rounded text-xs font-mono">H</kbd>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span>撤销</span>
+                                <kbd class="px-2 py-1 rounded text-xs font-mono">Z</kbd>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span>暂停/继续</span>
+                                <kbd class="px-2 py-1 rounded text-xs font-mono">Space</kbd>
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+
+            <!-- Mobile Bottom Controls -->
+            <div class="bottom-controls lg:hidden">
+                <div class="flex justify-center gap-2 flex-wrap">
+                    <button id="new-game" class="btn-hover btn-primary px-5 py-3 rounded-xl font-medium text-sm text-white">
+                        <i class="fas fa-plus mr-1"></i>新游戏
+                    </button>
+                    <button id="reset-game" class="btn-hover btn-secondary px-5 py-3 rounded-xl font-medium text-sm text-white">
+                        <i class="fas fa-undo mr-1"></i>重置
+                    </button>
+                    <button id="hint-btn" class="btn-hover bg-yellow-600 px-5 py-3 rounded-xl font-medium text-sm text-white">
+                        <i class="fas fa-lightbulb mr-1"></i>提示
+                    </button>
+                    <button id="undo-btn" class="btn-hover btn-secondary px-5 py-3 rounded-xl font-medium text-sm text-white">
+                        <i class="fas fa-rotate-left mr-1"></i>撤销
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Desktop/Tablet Controls -->
+        <div class="hidden lg:block fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50">
+            <div class="card glass-card rounded-2xl p-4">
+                <div class="flex gap-4">
+                    <button id="new-game-desktop" class="btn-hover btn-primary px-6 py-3 rounded-xl font-medium text-white">
+                        <i class="fas fa-plus mr-2"></i>新游戏 <kbd class="ml-1 px-1.5 py-0.5 rounded text-xs">N</kbd>
+                    </button>
+                    <button id="reset-game-desktop" class="btn-hover btn-secondary px-6 py-3 rounded-xl font-medium text-white">
+                        <i class="fas fa-undo mr-2"></i>重置 <kbd class="ml-1 px-1.5 py-0.5 rounded text-xs">R</kbd>
+                    </button>
+                    <button id="hint-btn-desktop" class="btn-hover bg-yellow-600 px-6 py-3 rounded-xl font-medium text-white">
+                        <i class="fas fa-lightbulb mr-2"></i>提示 <kbd class="ml-1 px-1.5 py-0.5 rounded text-xs">H</kbd>
+                    </button>
+                    <button id="undo-btn-desktop" class="btn-hover btn-secondary px-6 py-3 rounded-xl font-medium text-white">
+                        <i class="fas fa-rotate-left mr-2"></i>撤销 <kbd class="ml-1 px-1.5 py-0.5 rounded text-xs">Z</kbd>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Victory Modal -->
+        <div id="victory-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center"></div>
+    </div>
+
+    <script>
+        // ===== DOM 元素 =====
+        const themeToggle = document.getElementById('theme-toggle');
+        const difficultySelect = document.getElementById('difficulty-select');
+        const timerDisplay = document.getElementById('timer');
+        const movesDisplay = document.getElementById('moves');
+        const hintCountDisplay = document.getElementById('hint-count');
+        const gameGrid = document.getElementById('game-grid');
+        const gameCard = document.getElementById('game-card');
+        const victoryModal = document.getElementById('victory-modal');
+        const pauseBtn = document.getElementById('pause-btn');
+        const pauseIcon = document.getElementById('pause-icon');
+        const pauseOverlay = document.getElementById('pause-overlay');
+
+        // ===== 难度配置 =====
+        const DIFFICULTY_CONFIG = {
+            3: { maxNum: 5,  selectRateMin: 0.50, selectRateMax: 0.60 },
+            4: { maxNum: 7,  selectRateMin: 0.45, selectRateMax: 0.55 },
+            5: { maxNum: 9,  selectRateMin: 0.40, selectRateMax: 0.50 },
+            6: { maxNum: 9,  selectRateMin: 0.35, selectRateMax: 0.45 }
+        };
+
+        // ===== 游戏状态 =====
+        let gameState = {
+            size: 4,
+            grid: [],
+            selected: [],
+            solution: [],
+            rowTargets: [],
+            colTargets: [],
+            moves: 0,
+            startTime: Date.now(),
+            isComplete: false,
+            timer: 0,
+            isPaused: false,
+            isDarkTheme: true,
+            hintsLeft: 3,
+            hintCells: [],
+            history: []  // 撤销历史栈
+        };
+
+        let gameTimer;
+
+        // ===== 谜题生成算法 =====
+        function generatePuzzle(size) {
+            const config = DIFFICULTY_CONFIG[size];
+            const grid = [];
+            const solution = [];
+            const selectRate = (config.selectRateMin + config.selectRateMax) / 2;
+
+            for (let i = 0; i < size; i++) {
+                const row = [];
+                const solutionRow = [];
+                for (let j = 0; j < size; j++) {
+                    row.push(Math.floor(Math.random() * config.maxNum) + 1);
+                    // 在选中率范围内随机决定
+                    const rate = config.selectRateMin + Math.random() * (config.selectRateMax - config.selectRateMin);
+                    solutionRow.push(Math.random() < rate);
+                }
+                grid.push(row);
+                solution.push(solutionRow);
+            }
+
+            const rowTargets = [];
+            const colTargets = [];
+
+            for (let i = 0; i < size; i++) {
+                let rowSum = 0;
+                for (let j = 0; j < size; j++) {
+                    if (solution[i][j]) rowSum += grid[i][j];
+                }
+                rowTargets.push(rowSum);
+
+                let colSum = 0;
+                for (let j = 0; j < size; j++) {
+                    if (solution[j][i]) colSum += grid[j][i];
+                }
+                colTargets.push(colSum);
+            }
+
+            return { grid, solution, rowTargets, colTargets };
+        }
+
+        // ===== 初始化游戏 =====
+        function initGame(size, isFade = false) {
+            const doInit = () => {
+                const puzzle = generatePuzzle(size);
+                const wasDark = gameState.isDarkTheme;
+
+                gameState = {
+                    size: size,
+                    grid: puzzle.grid,
+                    selected: Array(size).fill(null).map(() => Array(size).fill(false)),
+                    solution: puzzle.solution,
+                    rowTargets: puzzle.rowTargets,
+                    colTargets: puzzle.colTargets,
+                    moves: 0,
+                    startTime: Date.now(),
+                    isComplete: false,
+                    timer: 0,
+                    isPaused: false,
+                    isDarkTheme: wasDark,
+                    hintsLeft: 3,
+                    hintCells: [],
+                    history: []
+                };
+
+                if (gameTimer) clearInterval(gameTimer);
+                gameTimer = setInterval(updateTimer, 1000);
+
+                timerDisplay.textContent = '00:00';
+                movesDisplay.textContent = '步数: 0';
+                hintCountDisplay.textContent = '提示: 3';
+                pauseOverlay.classList.add('hidden');
+                pauseIcon.className = 'fas fa-pause';
+
+                renderGrid();
+                updateSums();
+            };
+
+            if (isFade) {
+                gameGrid.classList.add('grid-fade-out');
+                setTimeout(() => {
+                    doInit();
+                    gameGrid.classList.remove('grid-fade-out');
+                    gameGrid.classList.add('grid-fade-in');
+                    setTimeout(() => gameGrid.classList.remove('grid-fade-in'), 400);
+                }, 300);
+            } else {
+                doInit();
+            }
+        }
+
+        // ===== 切换单元格（核心交互）=====
+        function toggleCell(row, col) {
+            if (gameState.isComplete || gameState.isPaused) return;
+
+            const prevState = gameState.selected[row][col];
+            gameState.selected[row][col] = !prevState;
+            gameState.moves++;
+
+            // 记录到撤销历史
+            gameState.history.push({ row, col, prevState });
+            if (gameState.history.length > 10) gameState.history.shift();
+
+            movesDisplay.textContent = `步数: ${gameState.moves}`;
+            updateCellStatus(row, col, true);  // 带弹跳动画
+            updateSums();
+            checkWin();
+        }
+
+        // ===== 撤销功能 =====
+        function undoMove() {
+            if (gameState.isComplete || gameState.isPaused) return;
+            if (gameState.history.length === 0) return;
+
+            const lastMove = gameState.history.pop();
+            gameState.selected[lastMove.row][lastMove.col] = lastMove.prevState;
+
+            // 撤销不增加步数
+            updateCellStatus(lastMove.row, lastMove.col);
+            updateSums();
+        }
+
+        // ===== 提示功能 =====
+        function showHint() {
+            if (gameState.isComplete || gameState.isPaused) return;
+            if (gameState.hintsLeft <= 0) return;
+
+            // 收集所有未正确选中/未正确取消的单元格
+            const wrongCells = [];
+            for (let i = 0; i < gameState.size; i++) {
+                for (let j = 0; j < gameState.size; j++) {
+                    // 已经提示过的单元格跳过
+                    if (gameState.hintCells.some(c => c.row === i && c.col === j)) continue;
+                    if (gameState.selected[i][j] !== gameState.solution[i][j]) {
+                        wrongCells.push({ row: i, col: j });
+                    }
+                }
+            }
+
+            if (wrongCells.length === 0) return;
+
+            // 随机选一个
+            const hint = wrongCells[Math.floor(Math.random() * wrongCells.length)];
+
+            // 设置为正确状态
+            gameState.selected[hint.row][hint.col] = gameState.solution[hint.row][hint.col];
+            gameState.hintsLeft--;
+            gameState.hintCells.push(hint);
+
+            hintCountDisplay.textContent = `提示: ${gameState.hintsLeft}`;
+
+            updateCellStatus(hint.row, hint.col, true);
+
+            // 添加闪烁边框标记
+            const cell = gameGrid.querySelector(`.cell-${hint.row}-${hint.col}`);
+            if (cell) cell.classList.add('hint-marked');
+
+            updateSums();
+            checkWin();
+        }
+
+        // ===== 计算行/列和 =====
+        function calculateRowSum(row) {
+            let sum = 0;
+            for (let col = 0; col < gameState.size; col++) {
+                if (gameState.selected[row][col]) sum += gameState.grid[row][col];
+            }
+            return sum;
+        }
+
+        function calculateColSum(col) {
+            let sum = 0;
+            for (let row = 0; row < gameState.size; row++) {
+                if (gameState.selected[row][col]) sum += gameState.grid[row][col];
+            }
+            return sum;
+        }
+
+        // ===== 检查胜利 =====
+        function checkWin() {
+            for (let i = 0; i < gameState.size; i++) {
+                if (calculateRowSum(i) !== gameState.rowTargets[i]) return false;
+                if (calculateColSum(i) !== gameState.colTargets[i]) return false;
+            }
+            gameState.isComplete = true;
+            clearInterval(gameTimer);
+            triggerWinAnimations();
+            setTimeout(showWinModal, 800);
+            return true;
+        }
+
+        // ===== 胜利动画 =====
+        function triggerWinAnimations() {
+            // 网格波纹效果
+            const cells = gameGrid.querySelectorAll('.grid-cell:not(.target-sum)');
+            cells.forEach((cell, index) => {
+                setTimeout(() => {
+                    const rect = cell.getBoundingClientRect();
+                    const ripple = document.createElement('div');
+                    ripple.className = 'ripple-effect';
+                    ripple.style.left = (rect.width / 2 - 10) + 'px';
+                    ripple.style.top = (rect.height / 2 - 10) + 'px';
+                    ripple.style.width = '20px';
+                    ripple.style.height = '20px';
+                    ripple.style.backgroundColor = 'rgba(74,222,128,0.5)';
+                    cell.style.position = 'relative';
+                    cell.appendChild(ripple);
+                    setTimeout(() => ripple.remove(), 800);
+                }, index * 50);
+            });
+
+            // 彩纸效果
+            createConfetti();
+        }
+
+        function createConfetti() {
+            const colors = ['#e94560', '#4ade80', '#fbbf24', '#3498db', '#a855f7', '#ec4899'];
+            for (let i = 0; i < 80; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece';
+                piece.style.left = Math.random() * 100 + 'vw';
+                piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                piece.style.animationDuration = (2 + Math.random() * 3) + 's';
+                piece.style.animationDelay = Math.random() * 2 + 's';
+                piece.style.width = (8 + Math.random() * 8) + 'px';
+                piece.style.height = (8 + Math.random() * 8) + 'px';
+                piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+                document.body.appendChild(piece);
+                setTimeout(() => piece.remove(), 6000);
+            }
+        }
+
+        // ===== 渲染网格 =====
+        function renderGrid() {
+            gameGrid.innerHTML = '';
+
+            // 表头行（列目标值）
+            const headerRow = document.createElement('div');
+            headerRow.className = 'flex gap-1 mb-1';
+
+            const cornerCell = document.createElement('div');
+            cornerCell.className = 'grid-cell w-12 h-12 flex items-center justify-center font-semibold text-gray-400';
+            headerRow.appendChild(cornerCell);
+
+            for (let col = 0; col < gameState.size; col++) {
+                const cell = document.createElement('div');
+                cell.className = 'grid-cell target-sum rounded-lg flex flex-col items-center justify-center font-semibold text-sm w-12 h-12';
+                cell.innerHTML = `
+                    <div>${gameState.colTargets[col]}</div>
+                    <div class="text-xs opacity-60 col-current-sum-${col}">0</div>
+                `;
+                headerRow.appendChild(cell);
+            }
+            gameGrid.appendChild(headerRow);
+
+            // 游戏行
+            for (let row = 0; row < gameState.size; row++) {
+                const gridRow = document.createElement('div');
+                gridRow.className = 'flex gap-1 mb-1';
+
+                // 行目标值
+                const rowTargetCell = document.createElement('div');
+                rowTargetCell.className = 'grid-cell target-sum rounded-lg flex flex-col items-center justify-center font-semibold text-sm w-12 h-12';
+                rowTargetCell.innerHTML = `
+                    <div>${gameState.rowTargets[row]}</div>
+                    <div class="text-xs opacity-60 row-current-sum-${row}">0</div>
+                `;
+                gridRow.appendChild(rowTargetCell);
+
+                // 数字单元格
+                for (let col = 0; col < gameState.size; col++) {
+                    const cell = document.createElement('div');
+                    cell.className = `grid-cell rounded-lg flex items-center justify-center font-semibold cursor-pointer transition-all duration-300 w-12 h-12 cell-${row}-${col}`;
+                    cell.textContent = gameState.grid[row][col];
+                    cell.dataset.row = row;
+                    cell.dataset.col = col;
+
+                    updateCellStatus(row, col, cell);
+
+                    cell.addEventListener('click', () => toggleCell(row, col));
+
+                    gridRow.appendChild(cell);
+                }
+                gameGrid.appendChild(gridRow);
+            }
+
+            // 重新应用提示标记
+            gameState.hintCells.forEach(h => {
+                const cell = gameGrid.querySelector(`.cell-${h.row}-${h.col}`);
+                if (cell) cell.classList.add('hint-marked');
+            });
+
+            updateGridSize();
+        }
+
+        // ===== 更新单元格视觉状态 =====
+        function updateCellStatus(row, col, cell = null, animate = false) {
+            // 处理参数：第二个参数可能是 cell 也可能是 animate 布尔值
+            if (typeof cell === 'boolean') {
+                animate = cell;
+                cell = null;
+            }
+            if (!cell) {
+                cell = gameGrid.querySelector(`.cell-${row}-${col}`);
+            }
+            if (!cell) return;
+
+            const isSelected = gameState.selected[row][col];
+
+            if (isSelected) {
+                cell.style.backgroundColor = '#4ade80';
+                cell.style.color = '#ffffff';
+                cell.style.boxShadow = '0 0 12px rgba(74,222,128,0.4)';
+            } else {
+                cell.style.backgroundColor = gameState.isDarkTheme ? 'rgba(30,41,59,0.6)' : 'rgba(229,231,235,0.7)';
+                cell.style.color = gameState.isDarkTheme ? 'rgba(200,210,230,0.7)' : 'rgba(0,0,0,0.5)';
+                cell.style.boxShadow = 'none';
+            }
+
+            if (animate) {
+                cell.classList.remove('cell-bounce');
+                void cell.offsetWidth; // 触发重排以重启动画
+                cell.classList.add('cell-bounce');
+            }
+        }
+
+        // ===== 更新行列和显示 =====
+        function updateSums() {
+            for (let row = 0; row < gameState.size; row++) {
+                const currentSum = calculateRowSum(row);
+                const target = gameState.rowTargets[row];
+                const sumDisplay = gameGrid.querySelector(`.row-current-sum-${row}`);
+                if (sumDisplay) {
+                    sumDisplay.textContent = currentSum;
+                    const parent = sumDisplay.parentElement;
+                    parent.classList.toggle('target-met', currentSum === target);
+                    sumDisplay.style.color = currentSum === target ? '#4ade80' : (currentSum > target ? '#f87171' : '');
+                }
+            }
+
+            for (let col = 0; col < gameState.size; col++) {
+                const currentSum = calculateColSum(col);
+                const target = gameState.colTargets[col];
+                const sumDisplay = gameGrid.querySelector(`.col-current-sum-${col}`);
+                if (sumDisplay) {
+                    sumDisplay.textContent = currentSum;
+                    const parent = sumDisplay.parentElement;
+                    parent.classList.toggle('target-met', currentSum === target);
+                    sumDisplay.style.color = currentSum === target ? '#4ade80' : (currentSum > target ? '#f87171' : '');
+                }
+            }
+        }
+
+        // ===== 计时器 =====
+        function updateTimer() {
+            if (gameState.isPaused || gameState.isComplete) return;
+            gameState.timer++;
+            const minutes = Math.floor(gameState.timer / 60);
+            const seconds = gameState.timer % 60;
+            timerDisplay.textContent = `${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
+        }
+
+        // ===== 暂停/继续 =====
+        function togglePause() {
+            if (gameState.isComplete) return;
+            gameState.isPaused = !gameState.isPaused;
+
+            if (gameState.isPaused) {
+                pauseIcon.className = 'fas fa-play';
+                pauseOverlay.classList.remove('hidden');
+                gameCard.classList.add('game-paused');
+            } else {
+                pauseIcon.className = 'fas fa-pause';
+                pauseOverlay.classList.add('hidden');
+                gameCard.classList.remove('game-paused');
+            }
+        }
+
+        // ===== 胜利弹窗 =====
+        function showWinModal() {
+            const minutes = Math.floor(gameState.timer / 60);
+            const seconds = gameState.timer % 60;
+            const timeStr = `${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
+
+            victoryModal.innerHTML = `
+                <div class="absolute inset-0 bg-black bg-opacity-60 backdrop-blur-md"></div>
+                <div class="relative card glass-card rounded-2xl p-8 max-w-md mx-4 modal-enter">
+                    <div class="text-center">
+                        <div class="text-6xl mb-4">🎉</div>
+                        <h2 class="text-2xl font-bold mb-2 text-gray-100">🐰恭喜获胜！🐰</h2>
+                        <p class="text-gray-200 mb-6">您成功完成了 Sumplete 挑战！</p>
+                        <div class="rounded-xl p-4 mb-6" style="background: linear-gradient(145deg, rgba(15,52,96,0.4), rgba(22,33,62,0.3)); border: 1px solid rgba(100,150,255,0.1);">
+                            <div class="grid grid-cols-2 gap-4 text-sm">
+                                <div><span class="info-label">用时:</span><div class="font-semibold text-lg info-value">${timeStr}</div></div>
+                                <div><span class="info-label">步数:</span><div class="font-semibold text-lg info-value">${gameState.moves}</div></div>
+                                <div><span class="info-label">难度:</span><div class="font-semibold text-lg info-value">${gameState.size}×${gameState.size}</div></div>
+                                <div><span class="info-label">提示剩余:</span><div class="font-semibold text-lg info-value">${gameState.hintsLeft}/3</div></div>
+                            </div>
+                        </div>
+                        <div class="flex gap-4">
+                            <button id="play-again" class="flex-1 btn-hover btn-primary px-6 py-3 rounded-xl font-medium text-white">再玩一次</button>
+                            <button id="close-modal" class="flex-1 btn-hover btn-secondary px-6 py-3 rounded-xl font-medium text-white">关闭</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            victoryModal.classList.remove('hidden');
+
+            victoryModal.querySelector('#close-modal').addEventListener('click', () => {
+                victoryModal.classList.add('hidden');
+            });
+            victoryModal.querySelector('#play-again').addEventListener('click', () => {
+                victoryModal.classList.add('hidden');
+                initGame(gameState.size, true);
+            });
+        }
+
+        // ===== 重置游戏 =====
+        function resetGame() {
+            for (let i = 0; i < gameState.size; i++) {
+                for (let j = 0; j < gameState.size; j++) {
+                    gameState.selected[i][j] = false;
+                }
+            }
+            gameState.moves = 0;
+            gameState.timer = 0;
+            gameState.isComplete = false;
+            gameState.isPaused = false;
+            gameState.startTime = Date.now();
+            gameState.hintsLeft = 3;
+            gameState.hintCells = [];
+            gameState.history = [];
+
+            if (gameTimer) clearInterval(gameTimer);
+            gameTimer = setInterval(updateTimer, 1000);
+
+            timerDisplay.textContent = '00:00';
+            movesDisplay.textContent = '步数: 0';
+            hintCountDisplay.textContent = '提示: 3';
+            pauseOverlay.classList.add('hidden');
+            pauseIcon.className = 'fas fa-pause';
+
+            renderGrid();
+            updateSums();
+        }
+
+        // ===== 主题切换 =====
+function toggleTheme() {
+gameState.isDarkTheme = !gameState.isDarkTheme;
+if (gameState.isDarkTheme) {
+document.body.classList.add('dark-theme');
+document.body.classList.remove('light-theme');
+themeToggle.innerHTML = '<i class="fas fa-moon"></i>';
+} else {
+document.body.classList.add('light-theme');
+document.body.classList.remove('dark-theme');
+themeToggle.innerHTML = '<i class="fas fa-sun"></i>';
+}
+            // 重新渲染以应用主题色
+            for (let i = 0; i < gameState.size; i++) {
+                for (let j = 0; j < gameState.size; j++) {
+                    updateCellStatus(i, j);
+                }
+            }
+        }
+
+        // ===== 响应式网格尺寸 =====
+        function updateGridSize() {
+            const vw = window.innerWidth;
+            const cells = gameGrid.querySelectorAll('.grid-cell');
+            let size, fontSize;
+            if (vw <= 390) { size = 44; fontSize = '14px'; }
+            else if (vw <= 768) { size = 48; fontSize = '16px'; }
+            else { size = 56; fontSize = '18px'; }
+            cells.forEach(cell => {
+                cell.style.width = size + 'px';
+                cell.style.height = size + 'px';
+                cell.style.fontSize = fontSize;
+            });
+        }
+
+        // ===== 触摸优化：touchstart 即时响应，滑动阈值回滚，拦截合成 click 防重复 =====
+        const MOVE_THRESHOLD = 10;  // 滑动超过此像素判定为滚动而非点击
+        let touchStartCell = null;  // 当前触摸起点所在单元格
+        let touchToggled = false;   // 本次触摸是否已触发 toggleCell
+        let touchStartX = 0, touchStartY = 0;
+        let suppressClick = false;  // 标记以阻止 touchend 后浏览器派发的合成 click
+
+        gameGrid.addEventListener('touchstart', (e) => {
+            const cell = e.target.closest('.grid-cell');
+            touchStartCell = cell;
+            touchToggled = false;
+            const touch = e.touches[0];
+            touchStartX = touch.clientX;
+            touchStartY = touch.clientY;
+            if (cell && !cell.classList.contains('target-sum')) {
+                const row = parseInt(cell.dataset.row);
+                const col = parseInt(cell.dataset.col);
+                if (!isNaN(row) && !isNaN(col)) {
+                    toggleCell(row, col);
+                    touchToggled = true;
+                }
+            }
+        }, { passive: true });
+
+        gameGrid.addEventListener('touchmove', (e) => {
+            if (!touchToggled || !touchStartCell) return;
+            const touch = e.touches[0];
+            const dx = Math.abs(touch.clientX - touchStartX);
+            const dy = Math.abs(touch.clientY - touchStartY);
+            if (dx > MOVE_THRESHOLD || dy > MOVE_THRESHOLD) {
+                // 判定为滑动，回滚 touchstart 时触发的 toggle
+                const row = parseInt(touchStartCell.dataset.row);
+                const col = parseInt(touchStartCell.dataset.col);
+                if (!isNaN(row) && !isNaN(col)) {
+                    toggleCell(row, col);
+                }
+                touchToggled = false;
+                touchStartCell = null;
+            }
+        }, { passive: true });
+
+        gameGrid.addEventListener('touchend', (e) => {
+            if (touchToggled) {
+                // 本次触摸已在 touchstart 中处理，阻止后续合成 click 重复触发
+                suppressClick = true;
+                setTimeout(() => { suppressClick = false; }, 500);
+            }
+            touchStartCell = null;
+            touchToggled = false;
+        }, { passive: true });
+
+        gameGrid.addEventListener('touchcancel', () => {
+            // 触摸被系统中断（如来电话/手势切后台），若已触发则回滚
+            if (touchToggled && touchStartCell) {
+                const row = parseInt(touchStartCell.dataset.row);
+                const col = parseInt(touchStartCell.dataset.col);
+                if (!isNaN(row) && !isNaN(col)) {
+                    toggleCell(row, col);
+                }
+            }
+            touchStartCell = null;
+            touchToggled = false;
+        }, { passive: true });
+
+        // 拦截触摸后浏览器派发的合成 click，避免在 .grid-cell 上双触发
+        gameGrid.addEventListener('click', (e) => {
+            if (suppressClick) {
+                e.stopPropagation();
+                e.preventDefault();
+            }
+        }, true);
+
+        // 防止长按选中文字 / 长按弹出上下文菜单
+        gameGrid.addEventListener('selectstart', (e) => e.preventDefault());
+        gameGrid.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // ===== 事件绑定 =====
+        function bindEventHandlers() {
+            themeToggle.addEventListener('click', toggleTheme);
+            pauseBtn.addEventListener('click', togglePause);
+
+            difficultySelect.addEventListener('change', (e) => {
+                const newSize = parseInt(e.target.value);
+                initGame(newSize, true); // 带淡入淡出动画
+            });
+
+            // 新游戏
+            document.getElementById('new-game').addEventListener('click', () => initGame(gameState.size, true));
+            document.getElementById('new-game-desktop').addEventListener('click', () => initGame(gameState.size, true));
+
+            // 重置
+            document.getElementById('reset-game').addEventListener('click', resetGame);
+            document.getElementById('reset-game-desktop').addEventListener('click', resetGame);
+
+            // 提示
+            document.getElementById('hint-btn').addEventListener('click', showHint);
+            document.getElementById('hint-btn-desktop').addEventListener('click', showHint);
+
+            // 撤销
+            document.getElementById('undo-btn').addEventListener('click', undoMove);
+            document.getElementById('undo-btn-desktop').addEventListener('click', undoMove);
+
+            // 键盘快捷键
+            document.addEventListener('keydown', (e) => {
+                // 忽略输入框中的按键
+                if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+                const key = e.key.toLowerCase();
+                switch(key) {
+                    case 'n': e.preventDefault(); initGame(gameState.size, true); break;
+                    case 'r': e.preventDefault(); resetGame(); break;
+                    case 'h': e.preventDefault(); showHint(); break;
+                    case 'z': e.preventDefault(); undoMove(); break;
+                    case ' ': e.preventDefault(); togglePause(); break;
+                }
+            });
+
+            // 窗口大小变化
+            window.addEventListener('resize', updateGridSize);
+        }
+
+        // ===== 初始化 =====
+        function initializeGame() {
+            bindEventHandlers();
+            initGame(gameState.size);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeGame();
+            // 初始化粒子背景
+            if (window.particlesJS) {
+                particlesJS('particles-bg', {
+                    particles: {
+                        number: { value: 60, density: { enable: true, value_area: 900 } },
+                        color: { value: ['#60a5fa', '#a78bfa', '#e94560'] },
+                        shape: { type: 'circle' },
+                        opacity: { value: 0.4, random: true, anim: { enable: true, speed: 0.6, opacity_min: 0.1 } },
+                        size: { value: 3, random: true },
+                        line_linked: { enable: true, distance: 140, color: '#60a5fa', opacity: 0.15, width: 1 },
+                        move: { enable: true, speed: 0.8, direction: 'none', random: true, straight: false, out_mode: 'out', bounce: false }
+                    },
+                    interactivity: { detect_on: 'window', events: { onhover: { enable: true, mode: 'grab' }, onclick: { enable: false }, resize: true }, modes: { grab: { distance: 160, line_linked: { opacity: 0.35 } } } },
+                    retina_detect: true
+                });
+            }
+        });
+    </script>
+</body>
+</html>

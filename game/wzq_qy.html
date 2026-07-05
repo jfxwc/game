@@ -1,0 +1,2078 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0f1729">
+    <title>五子棋 · 人机对战</title>
+    <style>
+/* ===== 五子棋 · 人机对战 样式 ===== */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+:root {
+    --bg-1: #0f1729;
+    --bg-2: #1a2440;
+    --panel: rgba(255, 255, 255, 0.06);
+    --panel-border: rgba(255, 255, 255, 0.12);
+    --board-wood-1: #e8b878;
+    --board-wood-2: #d49a55;
+    --line: #3a2410;
+    --accent: #4ea8de;
+    --accent-2: #48cae4;
+    --gold: #ffd166;
+    --danger: #ef476f;
+    --text: #e8eefc;
+    --text-dim: #9fb0d0;
+    --shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+}
+
+html, body {
+    min-height: 100vh;
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", Roboto, sans-serif;
+    color: var(--text);
+    background:
+        radial-gradient(1200px 600px at 20% -10%, #243a6b 0%, transparent 60%),
+        radial-gradient(1000px 500px at 90% 110%, #2a1a55 0%, transparent 55%),
+        linear-gradient(160deg, var(--bg-1), var(--bg-2));
+    background-attachment: fixed;
+    overflow-x: hidden;
+}
+
+/* ===== 布局 ===== */
+.app {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 22px 18px 40px;
+}
+
+.app-header {
+    text-align: center;
+    margin-bottom: 18px;
+}
+
+.app-header h1 {
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    background: linear-gradient(90deg, #fff, #ffd166 60%, #48cae4);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 4px 24px rgba(72, 202, 228, 0.25);
+}
+
+.logo-black, .logo-white {
+    -webkit-text-fill-color: initial;
+    text-shadow: none;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+}
+
+.subtitle {
+    margin-top: 6px;
+    color: var(--text-dim);
+    font-size: 13px;
+    letter-spacing: 1px;
+}
+
+.app-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 22px;
+    align-items: start;
+}
+
+@media (max-width: 980px) {
+    .app-main {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ===== 棋盘 ===== */
+.board-wrap {
+    position: relative;
+    border-radius: 18px;
+    padding: 14px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(8px);
+    box-shadow: var(--shadow);
+}
+
+#board {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 12px;
+    cursor: crosshair;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+/* ===== 思考遮罩 ===== */
+.thinking-overlay {
+    position: absolute;
+    inset: 14px;
+    border-radius: 12px;
+    background: rgba(8, 14, 30, 0.55);
+    backdrop-filter: blur(3px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+    animation: fadeIn 0.2s ease;
+}
+
+.thinking-overlay.hidden,
+.result-overlay.hidden {
+    display: none;
+}
+
+.thinking-card {
+    width: 78%;
+    max-width: 360px;
+    padding: 22px 22px 18px;
+    border-radius: 14px;
+    background: rgba(20, 28, 54, 0.92);
+    border: 1px solid rgba(72, 202, 228, 0.35);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+}
+
+.thinking-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #fff;
+}
+
+.spinner {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 3px solid rgba(72, 202, 228, 0.25);
+    border-top-color: var(--accent-2);
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.progress-track {
+    margin-top: 14px;
+    height: 10px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+}
+
+.progress-bar {
+    height: 100%;
+    width: 0%;
+    border-radius: 6px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--gold));
+    background-size: 200% 100%;
+    animation: shimmer 1.2s linear infinite;
+    transition: width 0.18s ease;
+}
+
+@keyframes shimmer {
+    0% { background-position: 0% 0; }
+    100% { background-position: -200% 0; }
+}
+
+.thinking-detail {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--text-dim);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/* ===== 胜负 ===== */
+.result-overlay {
+    position: absolute;
+    inset: 14px;
+    border-radius: 12px;
+    background: rgba(8, 14, 30, 0.62);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 6;
+    animation: fadeIn 0.25s ease;
+}
+
+.result-card {
+    text-align: center;
+    padding: 30px 36px;
+    border-radius: 16px;
+    background: rgba(20, 28, 54, 0.95);
+    border: 1px solid rgba(255, 209, 102, 0.4);
+    box-shadow: 0 10px 40px rgba(0,0,0,0.55);
+}
+
+#result-emoji {
+    font-size: 56px;
+    animation: pop 0.8s cubic-bezier(.18,.89,.32,1.28);
+}
+
+@keyframes pop {
+    0% { transform: scale(0); }
+    100% { transform: scale(1); }
+}
+
+.result-card h2 {
+    margin: 8px 0 4px;
+    font-size: 24px;
+    background: linear-gradient(90deg, var(--gold), #fff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.result-card p {
+    color: var(--text-dim);
+    font-size: 13px;
+    margin-bottom: 18px;
+}
+
+.result-preview {
+    width: 180px;
+    height: 180px;
+    border-radius: 10px;
+    border: 2px solid rgba(255, 209, 102, 0.35);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+    margin: 0 auto 20px;
+    display: block;
+    object-fit: contain;
+    background: #e8b878;
+    image-rendering: auto;
+}
+
+.result-preview[src=""] {
+    display: none;
+}
+
+/* ===== 面板 ===== */
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.panel-block {
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(8px);
+    box-shadow: var(--shadow);
+}
+
+.panel-moves {
+    max-height: 200px;
+    display: flex;
+    flex-direction: column;
+}
+
+/* 状态行 */
+.status-row {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.player-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid transparent;
+    transition: all 0.2s;
+}
+
+.player-card.active {
+    background: rgba(72, 202, 228, 0.12);
+    border-color: rgba(72, 202, 228, 0.5);
+    box-shadow: 0 0 16px rgba(72, 202, 228, 0.18);
+}
+
+.player-meta {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.player-name {
+    font-weight: 600;
+    font-size: 15px;
+}
+
+.player-tag {
+    font-size: 11px;
+    color: var(--text-dim);
+}
+
+.turn-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+    transition: background 0.2s;
+}
+
+.player-card.active .turn-dot {
+    background: var(--accent-2);
+    box-shadow: 0 0 8px var(--accent-2);
+    animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+
+/* 棋子图标 */
+.stone-icon {
+    display: inline-block;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.stone-icon.black {
+    background: radial-gradient(circle at 35% 30%, #6a6a6a, #1a1a1a 60%, #000);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+}
+
+.stone-icon.white {
+    background: radial-gradient(circle at 35% 30%, #fff, #e6e6e6 60%, #b8b8b8);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+}
+
+/* 区块标题 */
+.block-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+    letter-spacing: 1px;
+}
+
+/* ===== 按钮 ===== */
+.btn {
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--text);
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.btn:hover {
+    background: rgba(255,255,255,0.14);
+    transform: translateY(-1px);
+}
+
+.btn:active {
+    transform: translateY(0);
+}
+
+.btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    border-color: transparent;
+    color: #06223a;
+}
+
+.btn-primary:hover {
+    background: linear-gradient(135deg, var(--accent-2), var(--accent));
+}
+
+.btn-demo {
+    background: linear-gradient(135deg, #b06ab3, #4568dc);
+    border-color: transparent;
+    color: #fff;
+}
+
+/* 棋力按钮 */
+.level-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.btn-level {
+    display: grid;
+    grid-template-columns: 32px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    text-align: left;
+    background: rgba(255,255,255,0.04);
+}
+
+.btn-level .lvl-emoji {
+    font-size: 20px;
+}
+
+.btn-level .lvl-name {
+    font-weight: 700;
+    font-size: 15px;
+}
+
+.btn-level .lvl-desc {
+    grid-column: 2 / 4;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-dim);
+}
+
+.btn-level.active {
+    background: linear-gradient(135deg, rgba(72,202,228,0.25), rgba(255,209,102,0.18));
+    border-color: rgba(72,202,228,0.6);
+    box-shadow: 0 0 14px rgba(72,202,228,0.2);
+}
+
+/* 执色按钮 */
+.side-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.btn-side {
+    padding: 9px 8px;
+    font-size: 13px;
+    gap: 8px;
+}
+
+.btn-side.active {
+    background: linear-gradient(135deg, rgba(72,202,228,0.22), rgba(255,209,102,0.15));
+    border-color: rgba(72,202,228,0.6);
+}
+
+/* 操作按钮 */
+.action-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.action-grid .btn-demo {
+    grid-column: 1 / 3;
+}
+
+.tip {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.5;
+}
+
+/* 棋谱 */
+.moves-list {
+    flex: 1;
+    overflow-y: auto;
+    max-height: 140px;
+    font-size: 12px;
+    line-height: 1.9;
+    padding-right: 4px;
+}
+
+.moves-list .empty {
+    color: var(--text-dim);
+}
+
+.moves-list .move {
+    display: inline-block;
+    padding: 2px 8px;
+    margin: 2px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.05);
+    font-variant-numeric: tabular-nums;
+}
+
+.moves-list .move.last {
+    background: rgba(255,209,102,0.22);
+    border: 1px solid rgba(255,209,102,0.4);
+}
+
+.moves-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.moves-list::-webkit-scrollbar-thumb {
+    background: rgba(255,255,255,0.18);
+    border-radius: 3px;
+}
+
+/* ===== 页脚 ===== */
+.app-footer {
+    margin-top: 22px;
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 12px;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ============================================================
+ *  iPhone / 移动端优化
+ * ============================================================ */
+
+/* 安全区适配：刘海顶部、Home 条底部 */
+@supports (padding: env(safe-area-inset-top)) {
+    .app {
+        padding-top: max(22px, env(safe-area-inset-top));
+        padding-right: max(18px, env(safe-area-inset-right));
+        padding-left: max(18px, env(safe-area-inset-left));
+    }
+    .app-footer {
+        padding-bottom: max(22px, env(safe-area-inset-bottom));
+    }
+}
+
+/* 平板及以上：保持双栏 */
+@media (min-width: 981px) {
+    .app-main {
+        grid-template-columns: minmax(0, 1fr) 360px;
+    }
+}
+
+/* ===== 手机竖屏 (<= 480px) ===== */
+@media (max-width: 480px) {
+    .app {
+        padding: 14px 12px 28px;
+    }
+    .app-header {
+        margin-bottom: 12px;
+    }
+    .app-header h1 {
+        font-size: 26px;
+        letter-spacing: 1px;
+    }
+    .subtitle {
+        font-size: 11px;
+    }
+
+    /* 棋盘容器贴边，最大化棋盘面积 */
+    .board-wrap {
+        padding: 10px;
+        border-radius: 14px;
+    }
+    .thinking-overlay,
+    .result-overlay {
+        inset: 10px;
+    }
+
+    /* 面板紧凑化 */
+    .app-main {
+        gap: 12px;
+    }
+    .panel {
+        gap: 10px;
+    }
+    .panel-block {
+        padding: 12px;
+        border-radius: 12px;
+    }
+
+    /* 对局信息横排：黑白并排，节省纵向空间 */
+    .status-row {
+        flex-direction: row;
+        gap: 8px;
+    }
+    .player-card {
+        flex: 1;
+        padding: 8px 10px;
+        gap: 8px;
+    }
+    .stone-icon {
+        width: 22px;
+        height: 22px;
+    }
+    .player-name {
+        font-size: 14px;
+    }
+    .player-tag {
+        font-size: 10px;
+    }
+
+    /* 棋力按钮横排三列，触摸目标≥44px */
+    .level-buttons {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+    }
+    .btn-level {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        text-align: center;
+        gap: 2px;
+        padding: 8px 4px;
+        min-height: 44px;
+    }
+    .btn-level .lvl-emoji {
+        font-size: 18px;
+    }
+    .btn-level .lvl-name {
+        font-size: 13px;
+    }
+    .btn-level .lvl-desc {
+        grid-column: auto;
+        font-size: 9px;
+        line-height: 1.2;
+    }
+
+    /* 操作按钮更大触摸目标 */
+    .action-grid {
+        gap: 8px;
+    }
+    .btn {
+        min-height: 44px;
+        padding: 10px 12px;
+        font-size: 14px;
+    }
+    .btn-side {
+        min-height: 44px;
+    }
+
+    /* 棋谱高度收紧 */
+    .panel-moves {
+        max-height: 150px;
+    }
+    .moves-list {
+        max-height: 100px;
+    }
+
+    .block-title {
+        font-size: 12px;
+        margin-bottom: 8px;
+    }
+    .tip {
+        font-size: 11px;
+        margin-top: 8px;
+    }
+
+    /* 思考卡片适配窄屏 */
+    .thinking-card {
+        width: 86%;
+        padding: 16px;
+    }
+    .thinking-title {
+        font-size: 14px;
+    }
+
+    /* 胜负弹窗适配 */
+    .result-card {
+        padding: 22px 24px;
+    }
+    #result-emoji {
+        font-size: 46px;
+    }
+    .result-card h2 {
+        font-size: 20px;
+    }
+    .result-preview {
+        width: 140px;
+        height: 140px;
+        margin-bottom: 14px;
+    }
+}
+
+/* ===== 小屏手机 (<= 360px，如 iPhone SE) ===== */
+@media (max-width: 360px) {
+    .app {
+        padding: 10px 8px 20px;
+    }
+    .app-header h1 {
+        font-size: 22px;
+    }
+    .btn-level .lvl-name {
+        font-size: 12px;
+    }
+    .btn-level .lvl-desc {
+        display: none;
+    }
+}
+
+/* ===== 横屏：棋盘与面板左右并排，避免来回滚动 ===== */
+@media (max-width: 980px) and (orientation: landscape) and (min-height: 380px) {
+    .app-main {
+        grid-template-columns: minmax(0, auto) minmax(280px, 1fr);
+        gap: 14px;
+        align-items: start;
+    }
+    .board-wrap {
+        max-width: min(72vh, 560px);
+    }
+    .app-header {
+        margin-bottom: 10px;
+    }
+    .app-header h1 {
+        font-size: 24px;
+    }
+    .subtitle {
+        display: none;
+    }
+    .panel-moves {
+        max-height: 130px;
+    }
+    .moves-list {
+        max-height: 80px;
+    }
+}
+
+/* ===== 高分屏 Retina：触摸反馈用 active 态而非 hover ===== */
+@media (hover: none) {
+    .btn:hover {
+        transform: none;
+        background: rgba(255,255,255,0.08);
+    }
+    .btn:active {
+        background: rgba(255,255,255,0.2);
+        transform: scale(0.97);
+    }
+    .btn-level.active:active,
+    .btn-primary:active,
+    .btn-demo:active {
+        transform: scale(0.97);
+    }
+}
+
+/* 防止输入/聚焦时 iOS 自动放大：字号≥16px 已满足，这里额外锁定 */
+@media screen and (-webkit-min-device-pixel-ratio: 2) and (max-width: 480px) {
+    html {
+        -webkit-text-size-adjust: 100%;
+    }
+}
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- 顶部标题 -->
+        <header class="app-header">
+            <h1><span class="logo-black">⚫</span>🐰🐰 五子棋 🐰🐰<span class="logo-white">⚪</span></h1>
+            <p class="subtitle">业余规则 · 无禁手 · 五连及以上即胜</p>
+        </header>
+
+        <main class="app-main">
+            <!-- 棋盘区 -->
+            <section class="board-wrap">
+                <canvas id="board"></canvas>
+                <!-- 思考遮罩 + 进度条 -->
+                <div id="thinking-overlay" class="thinking-overlay hidden">
+                    <div class="thinking-card">
+                        <div class="thinking-title">
+                            <span class="spinner"></span>
+                            <span id="thinking-text">机器思考中…</span>
+                        </div>
+                        <div class="progress-track">
+                            <div id="progress-bar" class="progress-bar"></div>
+                        </div>
+                        <div id="thinking-detail" class="thinking-detail">已搜索 0 局面</div>
+                    </div>
+                </div>
+                <!-- 胜负提示 -->
+                <div id="result-overlay" class="result-overlay hidden">
+                    <div class="result-card">
+                        <img id="result-preview" class="result-preview" alt="终局棋谱" />
+                        <div id="result-emoji">🎉</div>
+                        <h2 id="result-title">你赢了！</h2>
+                        <p id="result-detail"></p>
+                        <button id="btn-result-new" class="btn btn-primary">再来一局</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 控制面板 -->
+            <aside class="panel">
+                <!-- 对局信息 -->
+                <div class="panel-block">
+                    <div class="status-row">
+                        <div class="player-card" id="player-black">
+                            <span class="stone-icon black"></span>
+                            <div class="player-meta">
+                                <span class="player-name" id="name-black">你</span>
+                                <span class="player-tag" id="tag-black">黑方 · 先手</span>
+                            </div>
+                            <span class="turn-dot" id="dot-black"></span>
+                        </div>
+                        <div class="player-card" id="player-white">
+                            <span class="stone-icon white"></span>
+                            <div class="player-meta">
+                                <span class="player-name" id="name-white">机器</span>
+                                <span class="player-tag" id="tag-white">白方 · 后手</span>
+                            </div>
+                            <span class="turn-dot" id="dot-white"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 棋力选择 -->
+                <div class="panel-block">
+                    <h3 class="block-title">🧠 棋力选择</h3>
+                    <div class="level-buttons">
+                        <button class="btn btn-level" data-level="1">
+                            <span class="lvl-emoji">🌱</span>
+                            <span class="lvl-name">初级</span>
+                            <span class="lvl-desc">入门 · 偶有失误</span>
+                        </button>
+                        <button class="btn btn-level active" data-level="2">
+                            <span class="lvl-emoji">⚔️</span>
+                            <span class="lvl-name">中级</span>
+                            <span class="lvl-desc">进阶 · 攻守均衡</span>
+                        </button>
+                        <button class="btn btn-level" data-level="3">
+                            <span class="lvl-emoji">👑</span>
+                            <span class="lvl-name">高级</span>
+                            <span class="lvl-desc">执黑先行 · 必胜</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 我方执色 -->
+                <div class="panel-block">
+                    <h3 class="block-title">♟️ 我方执色</h3>
+                    <div class="side-buttons">
+                        <button class="btn btn-side active" data-side="black">
+                            <span class="stone-icon black"></span> 执黑 先手
+                        </button>
+                        <button class="btn btn-side" data-side="white">
+                            <span class="stone-icon white"></span> 执白 后手
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div class="panel-block">
+                    <h3 class="block-title">🎮 操作</h3>
+                    <div class="action-grid">
+                        <button id="btn-new" class="btn btn-action btn-primary">🆕 新局</button>
+                        <button id="btn-undo" class="btn btn-action">↩ 悔棋</button>
+                        <button id="btn-demo" class="btn btn-action btn-demo">🤖 演示对战</button>
+                    </div>
+                    <p class="tip" id="tip">提示：点击棋盘任意交叉点落子。</p>
+                </div>
+
+                <!-- 棋谱 -->
+                <div class="panel-block panel-moves">
+                    <h3 class="block-title">📜 棋谱</h3>
+                    <div id="moves-list" class="moves-list"><span class="empty">尚无落子</span></div>
+                </div>
+            </aside>
+        </main>
+
+        <footer class="app-footer">
+            <span>规则：业余无禁手 · 黑白任意一方形成五连（含长连）即获胜</span>
+        </footer>
+    </div>
+
+    <script>
+/* ============================================================
+ *  五子棋 · 人机对战  (业余规则 · 无禁手)
+ *  - 3 级棋力：初级 / 中级 / 高级(执黑先行·必胜)
+ *  - 高级含 VCF 必胜搜索 + Alpha-Beta 深度搜索
+ *  - 思考进度条、悔棋、演示对战
+ * ============================================================ */
+(function () {
+    'use strict';
+
+    /* ======================== 常量 ======================== */
+    const SIZE = 15;
+    const EMPTY = 0, BLACK = 1, WHITE = 2;
+    const N = SIZE * SIZE;
+    const DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+
+    /* ======================== 工具 ======================== */
+    const idx = (r, c) => r * SIZE + c;
+    const rc = (i) => [Math.floor(i / SIZE), i % SIZE];
+    const opp = (role) => 3 - role;
+    const inb = (r, c) => r >= 0 && r < SIZE && c >= 0 && c < SIZE;
+    const nextTick = () => new Promise((res) => setTimeout(res, 0));
+    const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const countStones = (board) => { let c = 0; for (let i = 0; i < N; i++) if (board[i] !== EMPTY) c++; return c; };
+
+    // 评估某角色在棋盘上的危险模式总分（活三及以上，score >= 200）
+    function patternDanger(board, who) {
+        let danger = 0;
+        for (let li = 0; li < LINES.length; li++) {
+            const vals = lineValues(board, LINES[li]);
+            const s = scoreLineStr(vals, who);
+            if (s >= 200) danger += s;
+        }
+        return danger;
+    }
+
+    /* ======================== 音效（Web Audio API 实时合成） ======================== */
+    const SoundFX = {
+        _ctx: null,
+
+        // 懒初始化：首次播放时创建 AudioContext（符合浏览器自动播放策略）
+        _getCtx() {
+            if (!this._ctx) {
+                this._ctx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            // 移动端/部分浏览器会挂起 context，尝试恢复
+            if (this._ctx.state === 'suspended') {
+                this._ctx.resume();
+            }
+            return this._ctx;
+        },
+
+        // 棋子敲击棋盘音效：冲击噪声 + 木质共鸣
+        playClick() {
+            try {
+                const ctx = this._getCtx();
+                const t = ctx.currentTime;
+
+                // ---- 冲击音（短噪声脉冲）模拟棋子接触瞬间 ----
+                const impactGain = ctx.createGain();
+                impactGain.connect(ctx.destination);
+                impactGain.gain.setValueAtTime(0.28, t);
+                impactGain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+
+                const noiseLen = Math.floor(ctx.sampleRate * 0.04);
+                const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+                const data = noiseBuf.getChannelData(0);
+                for (let i = 0; i < noiseLen; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / noiseLen, 0.6);
+                }
+                const noiseSrc = ctx.createBufferSource();
+                noiseSrc.buffer = noiseBuf;
+
+                const bp = ctx.createBiquadFilter();
+                bp.type = 'bandpass';
+                bp.frequency.value = 2400;
+                bp.Q.value = 0.7;
+
+                noiseSrc.connect(bp);
+                bp.connect(impactGain);
+                noiseSrc.start(t);
+                noiseSrc.stop(t + 0.04);
+
+                // ---- 木质共鸣（低频正弦波）模拟棋盘震动 ----
+                const resGain = ctx.createGain();
+                resGain.connect(ctx.destination);
+                resGain.gain.setValueAtTime(0.14, t);
+                resGain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+
+                const osc = ctx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, t);
+                osc.frequency.exponentialRampToValueAtTime(200, t + 0.1);
+                osc.frequency.exponentialRampToValueAtTime(90, t + 0.2);
+
+                osc.connect(resGain);
+                osc.start(t);
+                osc.stop(t + 0.28);
+            } catch (_) {
+                // AudioContext 不可用时静默忽略
+            }
+        },
+    };
+
+    /* ======================== 棋盘 ======================== */
+    function newBoard() { return new Uint8Array(N); }
+
+    // 在 (r,c) 落子后是否形成 >=5 连（无禁手，长连也算胜）
+    function winAt(board, r, c, role) {
+        for (const [dr, dc] of DIRS) {
+            let count = 1;
+            for (let s = 1; s < 6; s++) {
+                const nr = r + dr * s, nc = c + dc * s;
+                if (!inb(nr, nc) || board[idx(nr, nc)] !== role) break;
+                count++;
+            }
+            for (let s = 1; s < 6; s++) {
+                const nr = r - dr * s, nc = c - dc * s;
+                if (!inb(nr, nc) || board[idx(nr, nc)] !== role) break;
+                count++;
+            }
+            if (count >= 5) return true;
+        }
+        return false;
+    }
+
+    function winAtI(board, i, role) {
+        const [r, c] = rc(i);
+        return winAt(board, r, c, role);
+    }
+
+    // 所有 length>=5 的线（行/列/两条对角），用索引数组表示
+    const LINES = (function () {
+        const lines = [];
+        const pushLine = (cells) => { if (cells.length >= 5) lines.push(cells); };
+        // 行
+        for (let r = 0; r < SIZE; r++) {
+            const l = []; for (let c = 0; c < SIZE; c++) l.push(idx(r, c)); pushLine(l);
+        }
+        // 列
+        for (let c = 0; c < SIZE; c++) {
+            const l = []; for (let r = 0; r < SIZE; r++) l.push(idx(r, c)); pushLine(l);
+        }
+        // 主对角 \
+        for (let r = 0; r < SIZE; r++) {
+            const l = []; let rr = r, cc = 0;
+            while (inb(rr, cc)) { l.push(idx(rr, cc)); rr++; cc++; }
+            pushLine(l);
+        }
+        for (let c = 1; c < SIZE; c++) {
+            const l = []; let rr = 0, cc = c;
+            while (inb(rr, cc)) { l.push(idx(rr, cc)); rr++; cc++; }
+            pushLine(l);
+        }
+        // 副对角 /
+        for (let r = 0; r < SIZE; r++) {
+            const l = []; let rr = r, cc = SIZE - 1;
+            while (inb(rr, cc)) { l.push(idx(rr, cc)); rr++; cc--; }
+            pushLine(l);
+        }
+        for (let c = 0; c < SIZE - 1; c++) {
+            const l = []; let rr = 0, cc = c;
+            while (inb(rr, cc)) { l.push(idx(rr, cc)); rr++; cc--; }
+            pushLine(l);
+        }
+        return lines;
+    })();
+
+    /* ======================== 局面评估（模式匹配） ======================== */
+    // 给定一条线与目标角色，返回该角色的进攻分；'1'=目标,'2'=阻挡(对手/边界),'0'=空
+    const PAT = [
+        [/11111/g, 1000000],            // 五连 / 长连（必胜）
+        [/011110/g, 200000],            // 活四
+        [/011112|211110|10111|11011|11101/g, 15000], // 冲四（含跳四）
+        [/011100|001110|011010|010110/g, 2000],      // 活三
+        [/211100|001112|211010|010112|210110|011012|10011|11001|10101/g, 200], // 眠三
+        [/001100|01100|00110|01010|010010/g, 200],   // 活二
+        [/21100|00112|21010|01012/g, 20],            // 眠二
+    ];
+
+    function scoreLineStr(values, role) {
+        let s = '2';
+        for (let i = 0; i < values.length; i++) {
+            const v = values[i];
+            s += (v === EMPTY) ? '0' : (v === role ? '1' : '2');
+        }
+        s += '2';
+        let score = 0;
+        for (const [re, val] of PAT) {
+            const reg = new RegExp(re.source, 'g');
+            let m;
+            while ((m = reg.exec(s)) !== null) {
+                score += val;
+                // 将已匹配区段替换为阻挡符，避免子模式重复计分
+                s = s.substring(0, m.index) + '2'.repeat(m[0].length) + s.substring(m.index + m[0].length);
+                reg.lastIndex = m.index;
+            }
+        }
+        return score;
+    }
+
+    function lineValues(board, line) {
+        const v = new Uint8Array(line.length);
+        for (let i = 0; i < line.length; i++) v[i] = board[line[i]];
+        return v;
+    }
+
+    // 从 role 视角的整盘评估 = 己方模式分 - 对方模式分
+    function evaluate(board, role) {
+        const o = opp(role);
+        let total = 0;
+        for (let i = 0; i < LINES.length; i++) {
+            const vals = lineValues(board, LINES[i]);
+            total += scoreLineStr(vals, role);
+            total -= scoreLineStr(vals, o);
+        }
+        // 中心控制分：靠中央的棋子略有加成，保证评估对单子也单调、避免平局
+        const center = (SIZE - 1) / 2;
+        for (let i = 0; i < N; i++) {
+            if (board[i] === EMPTY) continue;
+            const [r, c] = rc(i);
+            const d = Math.abs(r - center) + Math.abs(c - center);
+            const w = (SIZE - d) | 0; // 越靠中心越大
+            if (board[i] === role) total += w;
+            else total -= w;
+        }
+        return total;
+    }
+
+    /* ======================== 候选着法 ======================== */
+    // 返回距离已有棋子 Chebyshev 距离 <= 2 的空位
+    function generateCandidates(board) {
+        const set = new Set();
+        let hasStone = false;
+        for (let i = 0; i < N; i++) {
+            if (board[i] === EMPTY) continue;
+            hasStone = true;
+            const [r, c] = rc(i);
+            for (let dr = -2; dr <= 2; dr++) {
+                for (let dc = -2; dc <= 2; dc++) {
+                    const nr = r + dr, nc = c + dc;
+                    if (inb(nr, nc) && board[idx(nr, nc)] === EMPTY) set.add(idx(nr, nc));
+                }
+            }
+        }
+        if (!hasStone) return [idx(7, 7)];
+        return Array.from(set);
+    }
+
+    // 落子后某方向的连子数与开放端数（用于排序/快速评估）
+    function runShape(board, r, c, role) {
+        let totalOpens = 0;
+        let strength = 0;
+        for (const [dr, dc] of DIRS) {
+            let count = 1, opens = 0;
+            let s = 1;
+            for (; s < 6; s++) { const nr = r + dr * s, nc = c + dc * s; if (!inb(nr, nc) || board[idx(nr, nc)] !== role) break; count++; }
+            if (s < 6) { const nr = r + dr * s, nc = c + dc * s; if (inb(nr, nc) && board[idx(nr, nc)] === EMPTY) opens++; }
+            s = 1;
+            for (; s < 6; s++) { const nr = r - dr * s, nc = c - dc * s; if (!inb(nr, nc) || board[idx(nr, nc)] !== role) break; count++; }
+            if (s < 6) { const nr = r - dr * s, nc = c - dc * s; if (inb(nr, nc) && board[idx(nr, nc)] === EMPTY) opens++; }
+            totalOpens += opens;
+            // 局部形态分
+            let v = 0;
+            if (count >= 5) v = 100000;
+            else if (count === 4) v = opens === 2 ? 50000 : (opens === 1 ? 10000 : 0);
+            else if (count === 3) v = opens === 2 ? 5000 : (opens === 1 ? 500 : 0);
+            else if (count === 2) v = opens === 2 ? 500 : (opens === 1 ? 50 : 0);
+            else if (count === 1) v = opens === 2 ? 50 : (opens === 1 ? 5 : 0);
+            strength += v;
+        }
+        return strength;
+    }
+
+    function moveScore(board, i, role) {
+        const [r, c] = rc(i);
+        board[i] = role;
+        const s = runShape(board, r, c, role);
+        board[i] = EMPTY;
+        return s;
+    }
+
+    // 排序候选：进攻价值 + 防守价值
+    function orderedCandidates(board, role, limit) {
+        const cands = generateCandidates(board);
+        const o = opp(role);
+        const scored = cands.map((i) => ({
+            i,
+            s: moveScore(board, i, role) + moveScore(board, i, o) * 0.7,
+        }));
+        scored.sort((a, b) => b.s - a.s);
+        return scored.slice(0, limit).map((x) => x.i);
+    }
+
+    // 找出 who 落一子即可成五的空位（即 who 的"四"威胁点）
+    function findImmediateThreats(board, who) {
+        const cands = generateCandidates(board);
+        const res = [];
+        for (const i of cands) {
+            const [r, c] = rc(i);
+            board[i] = who;
+            if (winAt(board, r, c, who)) res.push(i);
+            board[i] = EMPTY;
+        }
+        return res;
+    }
+
+    /* ======================== Alpha-Beta Minimax ======================== */
+    function minimax(board, sideToMove, depth, alpha, beta, aiRole, budget) {
+        if (depth === 0) return evaluate(board, aiRole);
+        budget.nodes++;
+        const cands = orderedCandidates(board, sideToMove, depth >= 3 ? 8 : 10);
+        if (cands.length === 0) return evaluate(board, aiRole);
+        const o = opp(sideToMove);
+        if (sideToMove === aiRole) {
+            let value = -Infinity;
+            for (const i of cands) {
+                const [r, c] = rc(i);
+                board[i] = sideToMove;
+                let v;
+                if (winAt(board, r, c, sideToMove)) v = 900000 + depth;
+                else v = minimax(board, o, depth - 1, alpha, beta, aiRole, budget);
+                board[i] = EMPTY;
+                if (v > value) value = v;
+                if (value > alpha) alpha = value;
+                if (alpha >= beta) break;
+            }
+            return value;
+        } else {
+            let value = Infinity;
+            for (const i of cands) {
+                const [r, c] = rc(i);
+                board[i] = sideToMove;
+                let v;
+                if (winAt(board, r, c, sideToMove)) v = -900000 - depth;
+                else v = minimax(board, o, depth - 1, alpha, beta, aiRole, budget);
+                board[i] = EMPTY;
+                if (v < value) value = v;
+                if (value < beta) beta = value;
+                if (alpha >= beta) break;
+            }
+            return value;
+        }
+    }
+
+    function minimaxRoot(board, role, depth, onProgress) {
+        const budget = { nodes: 0 };
+        const cands = orderedCandidates(board, role, depth >= 5 ? 10 : 12);
+        const o = opp(role);
+        let bestVal = -Infinity;
+        const bestMoves = [];
+        for (let k = 0; k < cands.length; k++) {
+            const i = cands[k];
+            const [r, c] = rc(i);
+            board[i] = role;
+            let v;
+            if (winAt(board, r, c, role)) v = 1000000;
+            else v = minimax(board, o, depth - 1, -Infinity, Infinity, role, budget);
+            board[i] = EMPTY;
+            if (v > bestVal) { bestVal = v; bestMoves.length = 0; bestMoves.push(i); }
+            else if (v === bestVal) { bestMoves.push(i); }
+            if (onProgress) onProgress((k + 1) / cands.length, budget.nodes);
+        }
+        return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+    }
+
+    /* ======================== VCF 必胜搜索（连续冲四胜） ======================== */
+    // 返回能强制取胜的着法，或 null
+    function generateFourMoves(board, attacker) {
+        const cands = generateCandidates(board);
+        const res = [];
+        for (const i of cands) {
+            const [r, c] = rc(i);
+            board[i] = attacker;
+            let threats;
+            if (winAt(board, r, c, attacker)) {
+                threats = 99; // 直接成五，最高优先
+            } else {
+                threats = findImmediateThreats(board, attacker).length;
+            }
+            board[i] = EMPTY;
+            if (threats > 0) res.push({ i, threats });
+        }
+        res.sort((a, b) => b.threats - a.threats);
+        return res.map((x) => x.i);
+    }
+
+    async function vcfAttack(board, attacker, depth, budget) {
+        if (depth <= 0) return null;
+        if (now() - budget.t0 > budget.timeLimit || budget.nodes > budget.nodeLimit) return null;
+        budget.nodes++;
+        if (budget.nodes % 2048 === 0) {
+            if (budget.onNodes) budget.onNodes(budget.nodes);
+            await nextTick();
+        }
+        const o = opp(attacker);
+        const fourMoves = generateFourMoves(board, attacker);
+
+        for (const i of fourMoves) {
+            const [r, c] = rc(i);
+            board[i] = attacker;
+            if (winAt(board, r, c, attacker)) { board[i] = EMPTY; return i; }
+
+            // 对手若有自身成五，则本冲四不成立
+            const oppWins = findImmediateThreats(board, o);
+            if (oppWins.length > 0) { board[i] = EMPTY; continue; }
+
+            // 对手必须防守（堵住 attacker 的成五点）
+            const threats = Array.from(new Set(findImmediateThreats(board, attacker)));
+            if (threats.length === 0) { board[i] = EMPTY; continue; }
+
+            let allLeadWin = true;
+            for (const d of threats) {
+                board[d] = o;
+                const sub = await vcfAttack(board, attacker, depth - 1, budget);
+                board[d] = EMPTY;
+                if (sub === null) { allLeadWin = false; break; }
+            }
+            board[i] = EMPTY;
+            if (allLeadWin) return i;
+        }
+        return null;
+    }
+
+    /* ======================== AI 主入口 ======================== */
+    async function chooseMove(board, role, level, onProgress) {
+        // 空盘开局：天元
+        if (board.every((v) => v === EMPTY)) {
+            onProgress && onProgress(1, 0);
+            return idx(7, 7);
+        }
+        const o = opp(role);
+
+        // 1) 我能立即成五 → 直接胜
+        for (const i of generateCandidates(board)) {
+            const [r, c] = rc(i);
+            board[i] = role;
+            const w = winAt(board, r, c, role);
+            board[i] = EMPTY;
+            if (w) { onProgress && onProgress(1, 1); return i; }
+        }
+
+        // 2) 对手能立即成五 → 必须封堵（选价值最高的堵点）
+        const oppWins = findImmediateThreats(board, o);
+        if (oppWins.length > 0) {
+            let best = oppWins[0], bestS = -Infinity;
+            for (const i of oppWins) {
+                const s = moveScore(board, i, role) + moveScore(board, i, o);
+                if (s > bestS) { bestS = s; best = i; }
+            }
+            onProgress && onProgress(1, 1);
+            return best;
+        }
+
+        // 开局变化：前 8 手内用浅层评估 + 加权随机选取 top-3，
+        // 避免人类重复同样开局时机器总以完全相同的着法应对
+        const stonesOnBoard = countStones(board);
+        if (stonesOnBoard < 8 && level >= 2) {
+            const o2 = opp(role);
+            const cands = orderedCandidates(board, role, 14);
+
+            // 先检查对手在棋盘上是否有危险模式（活三及以上，>=200）
+            const oppDangerBefore = patternDanger(board, o2);
+
+            const scored = [];
+            for (const i of cands) {
+                const [r, c] = rc(i);
+                board[i] = role;
+                let v = evaluate(board, role);
+                if (winAt(board, r, c, role)) v += 5000000;
+                // 如果此手让对手产生直接成五威胁则扣分
+                const threats = findImmediateThreats(board, o2);
+                v -= threats.length * 60000;
+                // 若对手之前已有严重危险模式（活三及以上，>=2000），
+                // 落子后若仍未消除（活三依旧存在），则重罚该候选
+                if (oppDangerBefore >= 2000) {
+                    const oppDangerAfter = patternDanger(board, o2);
+                    if (oppDangerAfter >= 2000) v -= 500000;
+                }
+                board[i] = EMPTY;
+                scored.push({ i, v });
+            }
+            scored.sort((a, b) => b.v - a.v);
+
+            // 从 top-3 中加权随机选取：60% 最优 / 25% 次优 / 15% 第三
+            const pool = scored.slice(0, Math.min(3, scored.length));
+            const r = Math.random();
+            const idx = r < 0.6 ? 0 : r < 0.85 ? 1 : Math.min(2, pool.length - 1);
+            onProgress && onProgress(1, scored.length);
+            return pool[idx].i;
+        }
+
+        if (level === 1) {
+            return greedyNoisy(board, role, onProgress);
+        }
+
+        if (level === 3) {
+            // 高级：先尝试 VCF 必胜
+            const vcfBudget = {
+                t0: now(), timeLimit: 2500, nodes: 0, nodeLimit: 400000,
+                onNodes: (n) => onProgress && onProgress(Math.min(0.6, n / 50000), n),
+            };
+            const win = await vcfAttack(board, role, 14, vcfBudget);
+            if (win !== null) { onProgress && onProgress(1, vcfBudget.nodes); return win; }
+            return minimaxRoot(board, role, 5, onProgress);
+        }
+
+        // 中级
+        return minimaxRoot(board, role,4, onProgress);
+    }
+
+    // 初级：贪心 + 噪声（会犯错）
+    function greedyNoisy(board, role, onProgress) {
+        const o = opp(role);
+        const cands = generateCandidates(board);
+        let best = cands[0], bestS = -Infinity;
+        let k = 0;
+        for (const i of cands) {
+            const s = moveScore(board, i, role) + moveScore(board, i, o) * 0.6 + Math.random() * 600;
+            if (s > bestS) { bestS = s; best = i; }
+            k++;
+        }
+        // 偶尔不选最优，制造失误感
+        if (Math.random() < 0.18 && cands.length > 3) {
+            const pool = cands.filter((i) => i !== best);
+            best = pool[Math.floor(Math.random() * pool.length)];
+        }
+        onProgress && onProgress(1, cands.length);
+        return best;
+    }
+
+    /* ============================================================
+     *  应用层：渲染 / 交互 / 状态
+     * ============================================================ */
+    const App = {
+        canvas: null, ctx: null,
+        board: null,
+        history: [],        // [{i, role}]
+        humanSide: BLACK,   // 人类执色
+        aiSide: WHITE,
+        level: 2,
+        turn: BLACK,        // 当前轮到谁
+        thinking: false,
+        demo: false,
+        gameOver: false,
+        winLine: null,
+        winLineAnimStart: null, // 胜利连线闪烁动画起始时间
+        hover: null,
+        geom: null,
+        dpr: 1,
+        bgCanvas: null,     // 离屏 canvas（缓存静态棋盘背景）
+        bgCtx: null,
+        drawPending: false, // rAF 节流标记
+        animations: [],     // [{i, role, startTime, duration}] 落子动画队列
+        animFrameId: null,  // 动画 rAF 句柄
+        // DOM
+        el: {},
+    };
+
+    function $(id) { return document.getElementById(id); }
+
+    function initGeometry() {
+        // 自适应屏宽：以棋盘容器可用宽度为准，保证 iPhone 等移动端无横向滚动且 Retina 清晰
+        const wrap = App.canvas.parentElement;
+        const availW = wrap ? wrap.clientWidth : window.innerWidth;
+        const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 3));
+        // 棋盘逻辑像素尺寸：取容器宽度，桌面端上限 660，移动端尽量大但留出边距
+        const cs = Math.max(280, Math.min(660, Math.floor(availW)));
+        App.canvas.width = Math.round(cs * dpr);
+        App.canvas.height = Math.round(cs * dpr);
+        App.canvas.style.width = cs + 'px';
+        App.canvas.style.height = cs + 'px';
+        App.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        // 边距随尺寸自适应（小屏留小边距）
+        const PAD = Math.round(cs * 0.05);
+        const CELL = (cs - PAD * 2) / (SIZE - 1);
+        App.geom = { cs, PAD, CELL, dpr };
+        App.dpr = dpr;
+
+        // 离屏 canvas 缓存静态背景（木盘/网格/星位/坐标），避免每次 draw() 重建导致闪烁
+        App.bgCanvas = document.createElement('canvas');
+        App.bgCanvas.width = Math.round(cs * dpr);
+        App.bgCanvas.height = Math.round(cs * dpr);
+        App.bgCtx = App.bgCanvas.getContext('2d');
+        App.bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawBackground();
+    }
+
+    function pointToCell(px, py, loose) {
+        const { PAD, CELL } = App.geom;
+        const c = Math.round((px - PAD) / CELL);
+        const r = Math.round((py - PAD) / CELL);
+        if (!inb(r, c)) return null;
+        // 容差判定：触屏放宽到 0.7 格（手指精度低于鼠标）
+        const cx = PAD + c * CELL, cy = PAD + r * CELL;
+        const tol = loose ? CELL * 0.7 : CELL * 0.5;
+        if (Math.hypot(px - cx, py - cy) > tol) return null;
+        return idx(r, c);
+    }
+
+    // 触觉反馈：iPhone 上轻微震动，无支持时静默忽略
+    function haptic(strength) {
+        try {
+            if (navigator.vibrate) navigator.vibrate(strength === 'strong' ? 30 : 12);
+        } catch (_) { /* ignore */ }
+    }
+
+    /* ---------------- 渲染 ---------------- */
+    // 一次性绘制静态棋盘背景到离屏 canvas
+    function drawBackground() {
+        const ctx = App.bgCtx;
+        const { cs, PAD, CELL } = App.geom;
+        // 木盘背景
+        const g = ctx.createLinearGradient(0, 0, cs, cs);
+        g.addColorStop(0, '#ecc07e');
+        g.addColorStop(1, '#d29653');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, cs, cs);
+        // 木纹噪声
+        ctx.save();
+        ctx.globalAlpha = 0.05;
+        ctx.strokeStyle = '#5b3a12';
+        for (let i = 0; i < 60; i++) {
+            ctx.lineWidth = Math.random() * 1.2;
+            ctx.beginPath();
+            const y = Math.random() * cs;
+            ctx.moveTo(0, y);
+            ctx.bezierCurveTo(cs * 0.3, y + (Math.random() - 0.5) * 8, cs * 0.7, y + (Math.random() - 0.5) * 8, cs, y);
+            ctx.stroke();
+        }
+        ctx.restore();
+        // 网格
+        ctx.strokeStyle = 'rgba(50,28,8,0.85)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        for (let i = 0; i < SIZE; i++) {
+            const p = PAD + i * CELL;
+            ctx.moveTo(PAD, p); ctx.lineTo(cs - PAD, p);
+            ctx.moveTo(p, PAD); ctx.lineTo(p, cs - PAD);
+        }
+        ctx.stroke();
+        // 外框加粗
+        ctx.lineWidth = 2.2;
+        ctx.strokeRect(PAD, PAD, cs - PAD * 2, cs - PAD * 2);
+        // 星位
+        const stars = [[3, 3], [3, 11], [11, 3], [11, 11], [7, 7], [7, 3], [7, 11], [3, 7], [11, 7]];
+        ctx.fillStyle = 'rgba(40,22,6,0.9)';
+        for (const [r, c] of stars) {
+            ctx.beginPath();
+            ctx.arc(PAD + c * CELL, PAD + r * CELL, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        // 坐标
+        ctx.fillStyle = 'rgba(60,36,12,0.7)';
+        ctx.font = '11px Consolas, monospace';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const letters = 'ABCDEFGHJKLMNOP';
+        for (let i = 0; i < SIZE; i++) {
+            ctx.fillText(letters[i], PAD + i * CELL, PAD - 18);
+            ctx.fillText(String(SIZE - i), PAD - 18, PAD + i * CELL);
+        }
+    }
+
+    // easeOutBack 缓动：起始快、中间弹跳回弹，适合棋子落子效果
+    function easeOutBack(t) {
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
+
+    // 添加落子动画
+    function addAnimation(i, role) {
+        App.animations.push({ i, role, startTime: performance.now(), duration: 400 });
+        scheduleDraw();
+    }
+
+    // 胜利连线闪烁总时长：3 次闪烁，每次 800ms
+    const WIN_LINE_BLINK_DURATION = 2400;
+
+    // 动画帧循环：持续驱动直至所有动画完成（包括胜利连线闪烁）
+    function animFrame(ts) {
+        App.drawPending = false;
+        const now = ts || performance.now();
+        App.animations = App.animations.filter(a => (now - a.startTime) < a.duration);
+
+        // 清除已完成的胜利连线闪烁动画
+        if (App.winLineAnimStart != null && (now - App.winLineAnimStart) >= WIN_LINE_BLINK_DURATION) {
+            App.winLineAnimStart = null;
+        }
+
+        draw(now);
+        if (App.animations.length > 0 || App.winLineAnimStart != null) {
+            App.animFrameId = requestAnimationFrame(animFrame);
+        } else {
+            App.animFrameId = null;
+        }
+    }
+
+    // rAF 节流：同一帧内多次调用只绘制一次；有动画时会进入连续驱动
+    function scheduleDraw() {
+        if (App.animFrameId != null || App.drawPending) return;
+        App.drawPending = true;
+        App.animFrameId = requestAnimationFrame(animFrame);
+    }
+
+    function draw(frameTime) {
+        const ctx = App.ctx;
+        const { cs, PAD, CELL } = App.geom;
+        const nowTime = frameTime || performance.now();
+
+        // 从离屏 canvas 绘制静态背景，避免全量清除重绘导致闪烁
+        ctx.clearRect(0, 0, cs, cs);
+        ctx.drawImage(App.bgCanvas, 0, 0, cs, cs);
+
+        // 悬停预览（动画播放中暂不绘制悬停）
+        if (App.hover != null && !App.thinking && !App.gameOver && App.turn === App.humanSide && App.animations.length === 0) {
+            const [r, c] = rc(App.hover);
+            if (App.board[App.hover] === EMPTY) {
+                drawStone(ctx, PAD + c * CELL, PAD + r * CELL, App.humanSide, 0.42);
+            }
+        }
+
+        // 棋子
+        const last = App.history.length ? App.history[App.history.length - 1].i : -1;
+        for (const mv of App.history) {
+            const [r, c] = rc(mv.i);
+            const x = PAD + c * CELL, y = PAD + r * CELL;
+
+            // 检查是否有进行中的动画
+            const anim = App.animations.find(a => a.i === mv.i);
+            const scale = anim ? easeOutBack(Math.min(1, (nowTime - anim.startTime) / anim.duration)) : 1;
+
+            if (scale < 1) {
+                drawStoneScaled(ctx, x, y, mv.role, scale, 1);
+            } else {
+                drawStone(ctx, x, y, mv.role, 1);
+            }
+
+            // 最后一手高亮（动画完成后才显示）
+            if (mv.i === last && scale >= 0.95) {
+                ctx.strokeStyle = mv.role === BLACK ? '#ffd166' : '#ef476f';
+                ctx.lineWidth = 2.2;
+                ctx.beginPath();
+                ctx.arc(x, y, CELL * 0.18, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        // 胜利连线高亮（闪烁 2 次后常亮）
+        if (App.winLine) {
+            let lineAlpha = 0.9;
+            if (App.winLineAnimStart != null) {
+                const elapsed = nowTime - App.winLineAnimStart;
+                if (elapsed < WIN_LINE_BLINK_DURATION) {
+                    // 每次闪烁 800ms：sin 曲线 0→1→0
+                    const phase = (elapsed % 800) / 800;
+                    lineAlpha = Math.sin(phase * Math.PI) * 0.9;
+                }
+            }
+            if (lineAlpha > 0.02) {
+                const [a, b] = [App.winLine[0], App.winLine[App.winLine.length - 1]];
+                const [ra, ca] = rc(a), [rb, cb] = rc(b);
+                ctx.strokeStyle = `rgba(239,71,111,${lineAlpha.toFixed(2)})`;
+                ctx.lineWidth = 4;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(PAD + ca * CELL, PAD + ra * CELL);
+                ctx.lineTo(PAD + cb * CELL, PAD + rb * CELL);
+                ctx.stroke();
+            }
+        }
+    }
+
+    // 提取棋子绘制核心（以原点为中心），供 drawStone / drawStoneScaled 共用
+    function drawStoneBody(ctx, role) {
+        const radius = App.geom.CELL * 0.44;
+        // 阴影
+        ctx.beginPath();
+        ctx.arc(1.5, 2.5, radius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.fill();
+        // 棋子渐变
+        const grad = ctx.createRadialGradient(-radius * 0.35, -radius * 0.4, radius * 0.1, 0, 0, radius);
+        if (role === BLACK) {
+            grad.addColorStop(0, '#6a6a6a');
+            grad.addColorStop(0.5, '#222');
+            grad.addColorStop(1, '#000');
+        } else {
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.6, '#e8e8e8');
+            grad.addColorStop(1, '#b0b0b0');
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = role === BLACK ? 'rgba(0,0,0,0.6)' : 'rgba(150,150,150,0.5)';
+        ctx.lineWidth = 0.6;
+        ctx.stroke();
+    }
+
+    function drawStone(ctx, x, y, role, alpha) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalAlpha = alpha;
+        drawStoneBody(ctx, role);
+        ctx.restore();
+    }
+
+    // 带缩放
+    function drawStoneScaled(ctx, x, y, role, scale, alpha) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.globalAlpha = alpha;
+        drawStoneBody(ctx, role);
+        ctx.restore();
+    }
+
+    /* ---------------- 状态更新 UI ---------------- */
+    function updateStatus() {
+        const blackName = App.humanSide === BLACK ? '你' : '机器';
+        const whiteName = App.humanSide === WHITE ? '你' : '机器';
+        $('name-black').textContent = blackName;
+        $('name-white').textContent = whiteName;
+        $('tag-black').textContent = App.aiSide === BLACK ? '黑方 · 先手 · 必胜' : '黑方 · 先手';
+        $('tag-white').textContent = '白方 · 后手';
+
+        $('player-black').classList.toggle('active', App.turn === BLACK && !App.gameOver);
+        $('player-white').classList.toggle('active', App.turn === WHITE && !App.gameOver);
+
+        // 棋谱
+        const ml = $('moves-list');
+        if (App.history.length === 0) {
+            ml.innerHTML = '<span class="empty">尚无落子</span>';
+        } else {
+            const letters = 'ABCDEFGHJKLMNOP';
+            let html = '';
+            App.history.forEach((mv, k) => {
+                const [r, c] = rc(mv.i);
+                const coord = letters[c] + (SIZE - r);
+                const cls = 'move' + (k === App.history.length - 1 ? ' last' : '');
+                const dot = mv.role === BLACK ? '●' : '○';
+                html += `<span class="${cls}">${k + 1}. ${dot}${coord}</span>`;
+            });
+            ml.innerHTML = html;
+            ml.scrollTop = ml.scrollHeight;
+        }
+
+        const tip = $('tip');
+        if (App.gameOver) {
+            tip.textContent = '对局已结束，点击「新局」开始下一盘。';
+        } else if (App.demo) {
+            tip.textContent = '演示对战中：机器自动落子，双方均为高级棋力。';
+        } else if (App.turn === App.humanSide) {
+            tip.textContent = '轮到你落子，点击棋盘交叉点即可。';
+        } else {
+            tip.textContent = '机器正在思考…';
+        }
+    }
+
+    function setThinking(visible, text) {
+        const ov = $('thinking-overlay');
+        // 初级和中级不显示思考提示框（计算极快，无需遮罩）
+        if (visible && App.level < 3) return;
+        ov.classList.toggle('hidden', !visible);
+        if (visible) {
+            $('thinking-text').textContent = text || '机器思考中…';
+            $('progress-bar').style.width = '0%';
+            $('thinking-detail').textContent = '准备中…';
+        }
+    }
+
+    function setProgress(frac, nodes) {
+        const bar = $('progress-bar');
+        // VCF 阶段进度未知，给一个平滑的伪进度
+        const pct = Math.max(5, Math.min(99, Math.round(frac * 100)));
+        bar.style.width = pct + '%';
+        if (nodes != null) {
+            $('thinking-detail').textContent = `已搜索 ${nodes.toLocaleString()} 个节点`;
+        }
+    }
+
+    function showResult(winnerRole) {
+        const ov = $('result-overlay');
+        const humanWin = winnerRole === App.humanSide;
+        $('result-emoji').textContent = App.demo ? '🏁' : (humanWin ? '🐰' : '🤖');
+        $('result-title').textContent = App.demo
+            ? (winnerRole === BLACK ? '黑方获胜' : '白方获胜')
+            : (humanWin ? '你赢了！' : '机器获胜');
+        const cnt = App.history.length;
+        $('result-detail').textContent = `共 ${cnt} 手 · ${winnerRole === BLACK ? '黑' : '白'}方五连成线`;
+        // 确保红线常亮后再截图（消除 setTimeout 与 rAF 的时序竞态）
+        App.winLineAnimStart = null;
+        draw(performance.now());
+        // 捕获终局棋盘快照
+        $('result-preview').src = App.canvas.toDataURL('image/png');
+        ov.classList.remove('hidden');
+    }
+
+    /* ---------------- 落子 / 胜负 ---------------- */
+    function getWinLine(board, r, c, role) {
+        for (const [dr, dc] of DIRS) {
+            const line = [idx(r, c)];
+            for (let s = 1; s < 6; s++) {
+                const nr = r + dr * s, nc = c + dc * s;
+                if (inb(nr, nc) && board[idx(nr, nc)] === role) line.push(idx(nr, nc)); else break;
+            }
+            for (let s = 1; s < 6; s++) {
+                const nr = r - dr * s, nc = c - dc * s;
+                if (inb(nr, nc) && board[idx(nr, nc)] === role) line.unshift(idx(nr, nc)); else break;
+            }
+            if (line.length >= 5) return line;
+        }
+        return null;
+    }
+
+    function placeStone(i, role) {
+        App.board[i] = role;
+        App.history.push({ i, role });
+        addAnimation(i, role);
+        SoundFX.playClick();
+        const [r, c] = rc(i);
+        if (winAt(App.board, r, c, role)) {
+            App.gameOver = true;
+            App.winLine = getWinLine(App.board, r, c, role);
+            App.winLineAnimStart = performance.now();
+            scheduleDraw(); // 启动 rAF 循环驱动胜利连线闪烁
+            App.turn = opp(role);
+            haptic('strong');
+            setTimeout(() => showResult(role), WIN_LINE_BLINK_DURATION);
+            return true;
+        }
+        if (App.history.length >= N) {
+            App.gameOver = true;
+            App.turn = opp(role);
+            $('result-preview').src = App.canvas.toDataURL('image/png');
+            $('result-emoji').textContent = '🤝';
+            $('result-title').textContent = '和棋';
+            $('result-detail').textContent = '棋盘已满，平局';
+            $('result-overlay').classList.remove('hidden');
+            return true;
+        }
+        App.turn = opp(role);
+        return false;
+    }
+
+    /* ---------------- AI 调用 ---------------- */
+    async function aiMove() {
+        if (App.gameOver) return;
+        App.thinking = true;
+        setThinking(true, App.demo ? `${App.turn === BLACK ? '黑' : '白'}方思考中…` : '机器思考中…');
+        updateStatus();
+        draw();
+        await nextTick(); await nextTick(); // 让浏览器先绘制遮罩
+
+        const move = await chooseMove(App.board, App.turn, App.level, setProgress);
+        setProgress(1, null);
+        await nextTick();
+
+        App.thinking = false;
+        setThinking(false);
+        if (move != null) placeStone(move, App.turn);
+        draw();
+        updateStatus();
+
+        // 演示模式继续
+        if (App.demo && !App.gameOver) {
+            setTimeout(aiMove, 420);
+        } else if (!App.gameOver && App.turn === App.aiSide && !App.demo) {
+            aiMove();
+        }
+    }
+
+    /* ---------------- 事件 ---------------- */
+    function bindEvents() {
+        const canvas = App.canvas;
+
+        function getPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = App.geom.cs / rect.width;
+            const scaleY = App.geom.cs / rect.height;
+            const t = (e.touches && e.touches[0]) || e;
+            return { x: (t.clientX - rect.left) * scaleX, y: (t.clientY - rect.top) * scaleY };
+        }
+
+        canvas.addEventListener('mousemove', (e) => {
+            const { x, y } = getPos(e);
+            App.hover = pointToCell(x, y);
+            scheduleDraw();
+        });
+        canvas.addEventListener('mouseleave', () => { App.hover = null; scheduleDraw(); });
+
+        canvas.addEventListener('click', (e) => {
+            if (App.thinking || App.gameOver || App.demo) return;
+            if (App.turn !== App.humanSide) return;
+            const { x, y } = getPos(e);
+            const i = pointToCell(x, y);
+            if (i == null || App.board[i] !== EMPTY) return;
+            placeStone(i, App.humanSide);
+            draw();
+            updateStatus();
+            if (!App.gameOver && App.turn === App.aiSide) aiMove();
+        });
+
+        // 触屏：按下时实时高亮预览，抬起时落子 + 震动反馈
+        canvas.addEventListener('touchstart', (e) => {
+            if (App.thinking || App.gameOver || App.demo || App.turn !== App.humanSide) return;
+            const t = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            const sx = App.geom.cs / rect.width, sy = App.geom.cs / rect.height;
+            const i = pointToCell((t.clientX - rect.left) * sx, (t.clientY - rect.top) * sy, true);
+            App.hover = (i != null && App.board[i] === EMPTY) ? i : null;
+            scheduleDraw();
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (App.thinking || App.gameOver || App.demo || App.turn !== App.humanSide) return;
+            const t = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            const sx = App.geom.cs / rect.width, sy = App.geom.cs / rect.height;
+            const i = pointToCell((t.clientX - rect.left) * sx, (t.clientY - rect.top) * sy, true);
+            App.hover = (i != null && App.board[i] === EMPTY) ? i : null;
+            scheduleDraw();
+        }, { passive: true });
+
+        canvas.addEventListener('touchend', (e) => {
+            if (App.thinking || App.gameOver || App.demo) return;
+            if (App.turn !== App.humanSide) return;
+            const t = e.changedTouches[0];
+            const rect = canvas.getBoundingClientRect();
+            const sx = App.geom.cs / rect.width, sy = App.geom.cs / rect.height;
+            const i = pointToCell((t.clientX - rect.left) * sx, (t.clientY - rect.top) * sy, true);
+            App.hover = null;
+            if (i == null || App.board[i] !== EMPTY) { scheduleDraw(); return; }
+            e.preventDefault();
+            placeStone(i, App.humanSide);
+            haptic();
+            draw();
+            updateStatus();
+            if (!App.gameOver && App.turn === App.aiSide) aiMove();
+        });
+
+        // 棋力
+        document.querySelectorAll('.btn-level').forEach((b) => {
+            b.addEventListener('click', () => {
+                document.querySelectorAll('.btn-level').forEach((x) => x.classList.remove('active'));
+                b.classList.add('active');
+                App.level = parseInt(b.dataset.level, 10);
+            });
+        });
+
+        // 执色
+        document.querySelectorAll('.btn-side').forEach((b) => {
+            b.addEventListener('click', () => {
+                if (App.history.length > 0 && !App.gameOver) {
+                    if (!confirm('切换执色将开始新局，是否继续？')) return;
+                }
+                document.querySelectorAll('.btn-side').forEach((x) => x.classList.remove('active'));
+                b.classList.add('active');
+                App.humanSide = b.dataset.side === 'black' ? BLACK : WHITE;
+                App.aiSide = opp(App.humanSide);
+                newGame();
+            });
+        });
+
+        $('btn-new').addEventListener('click', () => newGame());
+        $('btn-result-new').addEventListener('click', () => newGame());
+        $('btn-undo').addEventListener('click', undo);
+
+        $('btn-demo').addEventListener('click', toggleDemo);
+
+        // 移动端尺寸/方向变化时，防抖重建棋盘几何并重绘
+        let resizeTimer = null;
+        window.addEventListener('resize', () => {
+            if (resizeTimer) clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                initGeometry();
+                draw();
+            }, 150);
+        });
+        window.addEventListener('orientationchange', () => {
+            setTimeout(() => { initGeometry(); draw(); }, 200);
+        });
+    }
+
+    function undo() {
+        if (App.thinking || App.demo || App.gameOver) return;
+        if (App.history.length === 0) return;
+        // 撤销到人类可下为止：通常撤销机器+人类两手
+        let steps = (App.turn === App.humanSide) ? 2 : 1;
+        steps = Math.min(steps, App.history.length);
+        for (let i = 0; i < steps; i++) {
+            const mv = App.history.pop();
+            App.board[mv.i] = EMPTY;
+        }
+        App.gameOver = false;
+        App.winLine = null;
+        App.winLineAnimStart = null;
+        App.turn = App.history.length === 0 ? BLACK : opp(App.history[App.history.length - 1].role);
+        $('result-overlay').classList.add('hidden');
+        draw();
+        updateStatus();
+    }
+
+    function toggleDemo() {
+        if (App.demo) {
+            App.demo = false;
+            $('btn-demo').textContent = '🤖 演示对战';
+            newGame();
+            return;
+        }
+        newGame(true);
+    }
+
+    function newGame(demo) {
+        App.demo = !!demo;
+        App.board = newBoard();
+        App.history = [];
+        App.gameOver = false;
+        App.winLine = null;
+        App.thinking = false;
+        App.turn = BLACK;
+        App.hover = null;
+        App.animations = [];
+        if (App.animFrameId != null) { cancelAnimationFrame(App.animFrameId); App.animFrameId = null; }
+        App.drawPending = false;
+        setThinking(false);
+        $('result-overlay').classList.add('hidden');
+        $('result-preview').src = '';
+        $('btn-demo').textContent = App.demo ? '⏹ 停止演示' : '🤖 演示对战';
+
+        draw();
+        updateStatus();
+
+        if (App.demo) {
+            // 演示：双方均高级，黑先
+            setTimeout(aiMove, 500);
+        } else if (App.aiSide === BLACK) {
+            // 机器执黑先手
+            setTimeout(aiMove, 400);
+        }
+    }
+
+    /* ---------------- 启动 ---------------- */
+    function init() {
+        App.canvas = $('board');
+        App.ctx = App.canvas.getContext('2d');
+        initGeometry();
+        bindEvents();
+        newGame();
+    }
+
+    // 暴露纯逻辑 API（供自动化测试 / 调试使用，浏览器中无副作用）
+    const GomokuEngine = {
+        newBoard, winAt, winAtI, generateCandidates, evaluate,
+        chooseMove, findImmediateThreats, orderedCandidates, vcfAttack,
+        SIZE, BLACK, WHITE, EMPTY, idx, rc,
+    };
+    if (typeof window !== 'undefined') window.GomokuEngine = GomokuEngine;
+    if (typeof module !== 'undefined' && module.exports) module.exports = GomokuEngine;
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    }
+})();
+    </script>
+</body>
+</html>

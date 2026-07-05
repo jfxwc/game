@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <!-- 手机端自适应关键标签 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>小游戏4合1</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+        body {
+            background-color: #0f1118;
+            padding: 40px 20px;
+            position: relative;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        /* 粒子画布全屏底层 */
+        #particleCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+        }
+        /* 卡片容器网格布局，置于粒子上层 */
+        .card-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 24px;
+            max-width: 1600px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+        /* 卡片基础样式，深色适配 */
+        .nav-card {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            text-decoration: none;
+            color: #f0f0f0;
+            display: flex;
+            flex-direction: column;
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        /* 鼠标悬浮动画 */
+        .nav-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+            background: rgba(255, 255, 255, 0.12);
+        }
+        /* 卡片顶部文字区域 */
+        .card-title-wrap {
+            padding: 24px 20px 16px;
+        }
+        .card-main-title {
+            font-size: 22px;
+            font-weight: 600;
+            line-height: 1.3;
+            margin-bottom: 8px;
+            color: #ffffff;
+        }
+        .card-desc-text {
+            color: #a0a0b8;
+            font-size: 15px;
+        }
+        /* 卡片图片区域 */
+        .card-img-box {
+            width: 100%;
+            height: 220px;
+            padding: 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+        .card-img-box img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+        /* 卡片底部信息栏 */
+        .card-footer {
+            padding: 14px 20px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #a0a0b8;
+            font-size: 14px;
+        }
+        /* 移动端适配：屏幕宽度小于768px（iPhone13等手机）改为2列 */
+        @media screen and (max-width: 768px) {
+            body {
+                padding: 24px 12px;
+            }
+            .card-container {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 16px;
+            }
+            .card-main-title {
+                font-size: 18px;
+            }
+            .card-img-box {
+                height: 160px;
+            }
+            .card-title-wrap {
+                padding: 18px 16px 12px;
+            }
+            .card-footer {
+                padding: 12px 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 粒子背景画布 -->
+    <canvas id="particleCanvas"></canvas>
+
+    <div class="card-container">
+        <!-- 卡片1：清言 -->
+        <a href="game/wzq_qy.html" class="nav-card">
+            <div class="card-title-wrap">
+                <h3 class="card-main-title">清言五子棋</h3>
+                <p class="card-desc-text">速度飞快的五子棋</p>
+            </div>
+            <div class="card-img-box">
+                <!-- 原图在线替代图，本地可替换为你的图片 -->
+                <img src="pic/yqwzq.jpg" alt="清言五子棋">
+            </div>
+            <div class="card-footer">
+                <span>雪城</span>
+                <span>^_^</span>
+            </div>
+        </a>
+
+        <!-- 卡片2：豆包 /dbwzq/index.html -->
+        <a href="game/wzq_db.html" class="nav-card">
+            <div class="card-title-wrap">
+                <h3 class="card-main-title">豆包五子棋</h3>
+                <p class="card-desc-text">高级先行很厉害</p>
+            </div>
+            <div class="card-img-box">
+                <img src="pic/dbwzq.jpg" alt="豆包五子棋">
+            </div>
+            <div class="card-footer">
+                <span>雪城</span>
+                <span>^_^</span>
+            </div>
+        </a>
+
+        <!-- 卡片3：扫雷 -->
+        <a href="game/szmz_jf.html" class="nav-card">
+            <div class="card-title-wrap">
+                <h3 class="card-main-title">加法迷阵</h3>
+                <p class="card-desc-text">小数字加法</p>
+            </div>
+            <div class="card-img-box">
+                <img src="pic/szmz_jf.jpg" alt="数字迷阵">
+            </div>
+            <div class="card-footer">
+                <span>雪城</span>
+                <span>^_^</span>
+            </div>
+        </a>
+
+        <!-- 卡片4 预留卡片，跳转 /dbtxz/index.html -->
+        <a href="game/szhrd.html" class="nav-card">
+            <div class="card-title-wrap">
+                <h3 class="card-main-title">数字华容道</h3>
+                <p class="card-desc-text">移动数字到正确地方</p>
+            </div>
+            <div class="card-img-box">
+                <img src="pic/szhrd.jpg" alt="数字华容道">
+            </div>
+            <div class="card-footer">
+                <span>雪城</span>
+                <span>^_^</span>
+            </div>
+        </a>
+    </div>
+
+<script>
+// 粒子连线背景配置
+const canvas = document.getElementById('particleCanvas');
+const ctx = canvas.getContext('2d');
+
+// 画布尺寸适配窗口
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+// 粒子配置：稀疏、慢速
+const config = {
+    count: 90,          // 粒子数量少，稀疏 45
+    speed: 0.5,         // 移动速度很慢 0.3
+    radius: 1.2,        // 粒子小点 1.2
+    lineMaxDist: 120,   // 粒子间距小于该值才连线
+    lineOpacity: 0.15   // 连线淡白色
+};
+
+// 粒子类
+class Particle {
+    constructor() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * canvas.height;
+        this.vx = (Math.random() - 0.5) * config.speed;
+        this.vy = (Math.random() - 0.5) * config.speed;
+    }
+    update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        // 边界回弹
+        if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+        if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+    }
+    draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, config.radius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.fill();
+    }
+}
+
+// 创建粒子数组
+let particles = [];
+for (let i = 0; i < config.count; i++) {
+    particles.push(new Particle());
+}
+
+// 计算两点距离
+function getDistance(p1, p2) {
+    const dx = p1.x - p2.x;
+    const dy = p1.y - p2.y;
+    return Math.sqrt(dx * dx + dy * dy);
+}
+
+// 动画循环
+function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // 更新绘制粒子
+    particles.forEach(p => {
+        p.update();
+        p.draw();
+    });
+    // 邻近粒子连线
+    for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+            const dist = getDistance(particles[i], particles[j]);
+            if (dist < config.lineMaxDist) {
+                ctx.beginPath();
+                ctx.moveTo(particles[i].x, particles[i].y);
+                ctx.lineTo(particles[j].x, particles[j].y);
+                // 距离越近透明度越高
+                const opacity = (1 - dist / config.lineMaxDist) * config.lineOpacity;
+                ctx.strokeStyle = `rgba(255,255,255,${opacity})`;
+                ctx.lineWidth = 0.6;
+                ctx.stroke();
+            }
+        }
+    }
+    requestAnimationFrame(animate);
+}
+animate();
+</script>
+</body>
+</html>
